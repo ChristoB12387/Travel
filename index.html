@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f3a2d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Travel Dates">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Travel Dates</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a pilot's travel record, plain and exact, like a passport control log.
+   IDEA: the passport itself: deep green cover, gold foil, stamped day grid inside.
+   PICTURE: the status card (where you are, days out this tax year) and the year's stamped calendar.
+   COLOUR and TYPE: passport green, gold foil accent, white page; Barlow Condensed figures, Barlow text.
+   LAYOUT: green cover band with status + quick log; then 183/60 test, calendar, years, trips. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1512);--ink:light-dark(#14201b,#e9efe9);--mut:light-dark(#5d6b64,#97a79f);
+--line:light-dark(#e2e7e3,#22302a);--card:light-dark(#f5f7f5,#111d19);
+--cov:#0f3a2d;--cov2:#164a3a;--gold:#d2ad55;--ok:light-dark(#1d7a4a,#5fcf8f);--bad:light-dark(#b3261e,#ff8a80);--warn:light-dark(#9a6a00,#f0c060)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(4vw,14px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05}
+h1{font-size:clamp(30px,4.5vw,46px);margin:0 0 4px;text-wrap:balance}
+h2{font-size:26px;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 16px}
+.cover{background:linear-gradient(160deg,var(--cov),var(--cov2));color:#f1efe4;padding-top:calc(clamp(20px,3.5vw,48px) + env(safe-area-inset-top))}
+main{padding-bottom:env(safe-area-inset-bottom)}
+.set input{background:var(--bg)}
+.syncb{font-size:13px;color:#c9d3c9;margin-top:6px}
+.cover .sub{color:#c9d3c9}.cover h1 span{color:var(--gold)}
+.top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px;margin-top:16px}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+.panel{background:rgba(255,255,255,.06);border:1px solid rgba(210,173,85,.35);border-radius:14px;padding:18px}
+.where{font-size:15px;color:#c9d3c9}.where b{color:#fff;font-size:20px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+@media(max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat .num{font-size:clamp(34px,6vw,52px);color:#fff}.stat .num.g{color:var(--gold)}
+.stat small{display:block;font-size:13px;color:#c9d3c9;line-height:1.3}
+.stat em{font-style:normal;font-size:13px;color:#9fb3a7}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap}
+.b-ok{background:#1d7a4a;color:#fff}.b-warn{background:#e1b54a;color:#2a1d00}.b-bad{background:#b3261e;color:#fff}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+.cover label{color:#e8e3cc}
+input{font:inherit;font-size:16px;width:100%;height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.cover input{background:#fff;color:#14201b;border-color:transparent}
+input:focus-visible,button:focus-visible,.trip:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:14px}
+.row2>div{min-width:0;overflow:hidden}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;min-width:0}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font:inherit;font-size:14px;min-height:36px;padding:0 12px;border-radius:99px;border:1px solid rgba(210,173,85,.5);background:transparent;color:#f1efe4;cursor:pointer}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.chip.new{border-style:dashed;color:var(--gold)}
+.newp{margin-top:10px}
+.chip.on{background:var(--gold);color:#1d1600;border-color:var(--gold)}
+.btn{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:10px;border:0;cursor:pointer;background:var(--gold);color:#1d1600}
+.btn.ghost{background:transparent;color:inherit;border:1px solid currentColor}
+.btn.red{background:#b3261e;color:#fff}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.hint{font-size:14px;color:#d6dccf;margin-top:10px;min-height:1.5em}
+.msg{font-size:14px;margin-top:6px;color:var(--gold)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card .num{font-size:40px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+.kv:last-child{border:0}.kv b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.yrs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin:8px 0 12px}
+.yrs button{flex:none;font:inherit;font-size:14px;min-height:38px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.yrs button.on{background:var(--cov);color:#fff;border-color:var(--cov)}
+.cal{display:grid;grid-template-columns:44px repeat(31,minmax(0,1fr));gap:2px;font-size:12px}
+.cal .dn{font-size:10px;line-height:1;text-align:center;color:var(--mut);font-variant-numeric:tabular-nums;align-self:end;padding-bottom:2px}
+.cal .m{font-weight:600;color:var(--mut);align-self:center}
+.cal i{display:block;aspect-ratio:1;border-radius:3px;background:var(--line);position:relative}
+.cal i.t{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 2px,transparent 2px 5px)}
+.cal i.p{opacity:.45}.cal i.td{outline:2px solid var(--ink);outline-offset:1px}
+.cal i.x{background:transparent}
+.cal i[data-n]{display:grid;place-items:center;font:800 8px/1 system-ui,sans-serif;color:#ffd84d;letter-spacing:-.5px;overflow:hidden}
+.cal i.up{color:rgba(255,255,255,.75);text-decoration:line-through}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:1fr 1fr;background:var(--cov);border-top:1px solid rgba(210,173,85,.4);padding-bottom:env(safe-area-inset-bottom)}
+.nav button{font:600 15px Barlow,system-ui,sans-serif;min-height:54px;border:0;background:transparent;color:#c9d3c9;cursor:pointer}
+.nav button.on{color:var(--gold);box-shadow:inset 0 3px 0 var(--gold)}
+body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+[data-tab][hidden]{display:none!important}
+.pcards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+@media(max-width:700px){.pcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.pc .num{font-size:34px}.pc small{display:block;color:var(--mut);font-size:13px;line-height:1.3}
+.pc.gold{background:color-mix(in srgb,var(--gold) 18%,var(--card));border-color:var(--gold)}
+td.neg{color:var(--ok)}td.pos{color:var(--bad)}
+tr.fut td{opacity:.55}
+tr.erow{cursor:pointer}tr.erow:hover td{background:color-mix(in srgb,var(--gold) 10%,transparent)}
+.sset{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 14px}
+@media(max-width:600px){.sset{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.xsel{font:inherit;font-size:15px;height:38px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 6px}
+.sset select{font:inherit;font-size:16px;width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px}
+.dayact{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:12px;font-size:14px}
+.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.legend i{width:14px;height:14px;border-radius:3px;display:inline-block}
+.dayinfo{font-size:14px;color:var(--mut);margin-top:8px;min-height:1.5em}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mut);font-weight:600;vertical-align:bottom;white-space:normal}
+th:first-child,td:first-child{text-align:left}
+tr.cur td{background:color-mix(in srgb,var(--gold) 14%,transparent)}
+.trips{display:grid;gap:6px}
+.scan{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border:1px dashed rgba(210,173,85,.6);border-radius:10px;cursor:pointer;color:#f1efe4;font-weight:600;min-height:44px}
+.scan input{position:absolute;width:1px;height:1px;opacity:0}
+.scanrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px}.scanrow .scan{margin-top:12px;position:relative}
+@media(max-width:380px){.scanrow{grid-template-columns:minmax(0,1fr)}}
+.ov .pg{background:#fff;max-width:100%;height:auto;margin-bottom:10px;border-radius:4px}
+.ov .im{display:block}
+.scan svg{flex:none}
+.tk{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
+.tk img,.tk .pdf{width:56px;height:56px;object-fit:cover;border-radius:6px;background:var(--line);display:grid;place-items:center;font-size:12px;font-weight:700}
+.tk small{display:block;color:var(--mut);font-size:14px}
+.ov{position:fixed;inset:0;z-index:50;background:#0b0f0d;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));gap:10px}
+.ov[hidden],.ov [hidden]{display:none!important}
+.ov .im{flex:1;min-height:0;display:grid;place-items:center;overflow:auto}
+.ov img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+.ov .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:#fff}
+.ov .bar b{flex:1 1 100%;font-size:15px}
+.ovf{background:#16241e;border:1px solid #2c4a3d;border-radius:12px;padding:4px 14px 14px;color:#fff}
+.ovf label{color:#e8e3cc}
+.ovf input{background:#fff;color:#14201b}
+.sel{font:inherit;font-size:16px;width:100%;max-width:420px;height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.trip{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
+.trip i{width:14px;height:36px;border-radius:4px}
+.trip b{display:block}.trip small{color:var(--mut);font-size:14px}
+.trip .d{font-family:"Barlow Condensed";font-size:24px;font-weight:700;text-align:right;line-height:1}
+.trip .d small{display:block;font-family:Barlow;font-size:12px;font-weight:400}
+.note{font-size:14px;color:var(--mut)}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+@media (prefers-reduced-motion:no-preference){.stat .num{transition:color .3s}}
+.lock{position:fixed;inset:0;z-index:200;background:linear-gradient(160deg,#0f3a2d,#164a3a);color:#f1efe4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));text-align:center}
+.lock[hidden],.lock [hidden]{display:none!important}
+.lock h2{font-size:30px;margin:0;color:#fff}.lock h2 span{color:var(--gold)}
+.lock p{margin:0;color:#c9d3c9;min-height:1.5em;max-width:300px}
+.dots{display:flex;gap:16px}.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--gold)}.dots i.f{background:var(--gold)}
+.dots.shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.pad{display:grid;grid-template-columns:repeat(3,76px);gap:14px}
+.pad button{width:76px;height:76px;border-radius:50%;border:1px solid rgba(210,173,85,.45);background:rgba(255,255,255,.07);color:#fff;font:600 28px Barlow,system-ui,sans-serif;cursor:pointer}
+.pad button:active{background:rgba(210,173,85,.35)}.pad button.ghost{border:0;background:transparent;font-size:16px}
+.lock .lnk{background:none;border:0;color:#c9d3c9;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;min-height:44px}
+.lock .rs{display:grid;gap:8px;max-width:300px}.lock .rs input{text-align:center}
+</style></head><body>
+<div class="lock" id="lock"><h2>Travel <span>Dates</span></h2><p id="lk-t">Enter your PIN</p><div class="dots" id="lk-d"><i></i><i></i><i></i><i></i></div>
+<div class="pad" id="lk-p"><button type="button">1</button><button type="button">2</button><button type="button">3</button><button type="button">4</button><button type="button">5</button><button type="button">6</button><button type="button">7</button><button type="button">8</button><button type="button">9</button><button type="button" class="ghost" data-k="x" aria-label="Cancel"></button><button type="button">0</button><button type="button" class="ghost" data-k="b">Delete</button></div>
+<button type="button" class="lnk" id="lk-forgot">Forgot PIN?</button>
+<div class="rs" id="lk-rs" hidden><p>Resetting removes all trips, tickets and payslips from this phone, and the PIN. If you sync to your private repository, everything comes back when you sync again. Type RESET to continue.</p><input id="lk-rsi" autocapitalize="characters" autocomplete="off"><button type="button" class="btn red" id="lk-rsb">Reset this phone</button><button type="button" class="lnk" id="lk-rsx">Cancel</button></div>
+</div>
+<script>
+{const L=document.getElementById('lock');let ok=false;try{ok=sessionStorage.getItem('td-unl')==='1';}catch(e){}if(ok)L.hidden=true;}
+</script>
+<header class="band cover" data-tab="travel"><div class="wrap">
+  <h1>Travel <span>Dates</span></h1>
+  <p class="sub" id="ty-label">Tax year runs 1 March to end February. Days you fly in or out of SA count as days in SA, not as full days outside.</p>
+  <div class="top">
+    <div class="panel">
+      <div class="where" id="where">Loading your trips…</div>
+      <div class="stats" id="stats"></div>
+      <div class="hint" id="yr-note"></div>
+      <div class="syncb" id="sync-badge"></div>
+    </div>
+    <form class="panel" id="f" autocomplete="off">
+      <h2 id="f-title" style="color:#fff">Log a travel day</h2>
+      <div class="row2">
+        <div><label for="f-d">Date you travel</label><input type="date" id="f-d" required></div>
+        <div><label for="f-to">Going to</label><input id="f-to" list="places" placeholder="e.g. ANGOLA" required></div>
+      </div>
+      <div id="land-w" hidden><label for="f-land">Landed in Qatar/Angola on</label><input type="date" id="f-land" style="max-width:220px"><div class="note" style="color:#c9d3c9;font-size:13px">The landing day is not a pay day. Pay starts the day after.</div></div>
+      <datalist id="places"></datalist>
+      <div class="chips" id="chips"></div>
+      <div class="newp" id="newp" hidden>
+        <label for="np-in">New destination</label>
+        <div class="row2" style="grid-template-columns:minmax(0,1fr) auto"><input id="np-in" placeholder="e.g. NIGERIA"><button class="btn" type="button" id="np-add">Add</button></div>
+      </div>
+      <div class="scanrow"><label class="scan" for="tk-cam"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#d2ad55" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="4"/></svg>Take a photo<input type="file" id="tk-cam" accept="image/*" capture="environment"></label>
+      <label class="scan" for="tk-in"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#d2ad55" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="M12 17v-6m-3 3 3-3 3 3"/></svg>Upload a ticket or itinerary<input type="file" id="tk-in" accept="image/*,application/pdf,.pdf"></label></div>
+      <div class="note" style="color:#c9d3c9;font-size:13px;margin-top:6px">Tickets are kept on file only. Upload takes a PDF from Files (save it from the email first), a screenshot or a photo.</div>
+      <div class="hint" id="tk-msg" role="status"></div>
+      <div class="hint" id="f-hint"></div>
+      <div class="acts">
+        <button class="btn" id="f-save" type="submit">Save</button>
+        <button class="btn ghost" id="f-cancel" type="button" hidden>Cancel</button>
+        <button class="btn red" id="f-del" type="button" hidden>Delete</button>
+      </div>
+      <div class="msg" id="f-msg" role="status"></div>
+    </form>
+  </div>
+</div></header>
+
+<main>
+
+
+<section data-tab="travel" class="band"><div class="wrap">
+  <h2>Year calendar</h2>
+  <p class="sub">Each square is one day. Striped squares are travel days in SA. Faded squares are planned trips. Tap a day to see it.</p>
+  <div class="yrs" id="yrs"></div>
+  <div class="acts" style="margin:0 0 12px"><button class="btn" type="button" id="dl-cal">Download calendar CSV</button><span class="msg" id="dl-msg" role="status" style="margin:0;color:var(--mut)"></span></div>
+  <div class="scroll"><div class="cal" id="cal" style="min-width:560px"></div></div>
+  <div class="dayinfo" id="dayinfo"></div>
+  <div class="legend" id="legend"></div>
+</div></section>
+
+<section data-tab="travel" class="band" style="padding-top:0"><div class="wrap">
+  <h2>Every tax year</h2>
+  <p class="sub">The same columns as your spreadsheet summary. "Full days out" is what counts for the 183-day exemption.</p>
+  <div class="acts" style="margin:0 0 12px"><button class="btn" type="button" id="dl-yrs">Download all years in one CSV</button><span class="msg" id="dl-msg2" role="status" style="margin:0;color:var(--mut)"></span></div>
+  <div class="scroll"><table id="years"></table></div>
+</div></section>
+
+<section data-tab="travel" class="band" style="padding-top:0"><div class="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap">
+    <div><h2>Trips</h2><p class="sub" style="margin:0">Pick a country to see its trips, newest first. Tap a trip to change or delete it.</p></div>
+    <button class="btn ghost" id="csv" type="button">Copy all as CSV</button>
+  </div>
+  <div class="msg" id="csv-msg" role="status"></div>
+  <label for="tf">Country</label>
+  <select id="tf" class="sel"></select>
+  <div class="note" id="tf-sum" style="margin-top:8px"></div>
+  <div class="trips" id="trips" style="margin-top:10px"></div>
+  <details style="margin-top:18px"><summary>How the days are counted</summary>
+  <p class="note">You log the date you travel and where you go. Leaving SA: that date is still an SA day (a travel day), and the new country starts the next day. Arriving in SA: that date is an SA travel day. Moving between two places abroad: the new place starts on the travel date. Full days out = days not in SA. Days in SA = travel days + tax days in SA. The 183/60 test checks every 12-month window that starts or ends in the tax year for more than 183 full days out, with more than 60 of them in one unbroken stretch. The exempt amount is capped at R1.25 million of foreign employment income a year. Not tax advice: check your return with your tax practitioner.</p></details>
+</div></section>
+
+<section data-tab="travel" class="band" style="padding-top:0" id="docs"><div class="wrap">
+  <h2>Flight tickets</h2>
+  <p class="sub">Tickets and itineraries you add are kept here. Tap one to see it full size, or to add its route and date.</p>
+  <label for="tk-f">Tax year</label>
+  <select id="tk-f" class="sel"></select>
+  <div class="trips" id="tk-list" style="margin-top:10px"></div>
+</div></section>
+
+<section data-tab="travel" class="band" style="padding-top:0"><div class="wrap grid2">
+  <div class="card" id="test"><h2>183 / 60-day test</h2><p class="note">Loading…</p></div>
+  <div class="card" id="pp"><h2>Days in SA, last 6 tax years</h2><p class="note">Loading…</p></div>
+</div></section>
+
+<section data-tab="travel" class="band set" style="padding-top:0" id="settings"><div class="wrap grid2">
+  <div class="card"><h2>Sync between devices</h2>
+    <p class="note">Keeps your trips in a file called travel-dates.json in your private GitHub repository, so your phone and other devices match. Use the same access key as the logbook app, once it includes travel-data.</p>
+    <label for="sy-repo">Private repository</label><input id="sy-repo" placeholder="ChristoB12387/travel-data" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label for="sy-token">Access key</label><input id="sy-token" type="password" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+    <div class="acts"><button class="btn" type="button" id="sy-save">Save and sync</button><button class="btn ghost" type="button" id="sy-now" hidden>Sync now</button><button class="btn ghost" type="button" id="sy-off" hidden>Disconnect</button></div>
+    <div class="msg" id="sy-msg" role="status" style="color:var(--mut)"></div>
+  </div>
+  <div class="card"><h2>Import and backup</h2>
+    <p class="note">Import adds trips from a Travel Dates file (.json) and keeps any you already have. Backup saves every trip to one file.</p>
+    <label for="imp">Import a file</label><input type="file" id="imp" accept=".json,application/json" style="height:auto;padding:10px">
+    <div class="acts"><button class="btn ghost" type="button" id="bak">Save a backup</button></div>
+    <h2 style="margin-top:18px">App PIN</h2>
+    <p class="note">The app asks for your PIN every time it opens, and again after a minute away.</p>
+    <div class="acts"><button class="btn ghost" type="button" id="pin-ch">Change PIN</button><button class="btn ghost" type="button" id="pin-lock">Lock now</button></div>
+    <div class="msg" id="imp-msg" role="status" style="color:var(--mut)"></div>
+    <p class="note" style="margin-top:14px">Your trips are stored on this phone. They only leave it when you sync to your own private repository.</p>
+  </div>
+</div></section>
+
+<section data-tab="pay" class="band cover" id="pay-top" hidden><div class="wrap">
+  <h1>Pay <span>tracker</span></h1>
+  <p class="sub">Paid days are full days in Qatar or Angola. The day you land there and the day you leave are not paid unless you mark them. Days past the extension limit in one stretch are extension days.</p>
+  <div style="max-width:340px"><label for="py-y" style="color:#e8e3cc">Pay year</label><select id="py-y" class="sel" style="background:#fff;color:#14201b"></select></div>
+</div></section>
+<section data-tab="pay" class="band" hidden><div class="wrap">
+  <div class="pcards" id="py-cards"></div>
+  <p class="note" id="py-note"></p>
+  <h2 style="margin-top:18px">Month by month</h2>
+  <p class="sub">Paid days come from your payslip when you have uploaded it (salary ÷ day rate), otherwise your usual days per month from Pay settings. Balance = days paid minus days worked: <b class="bad">+ paid ahead</b> (you owe days), <b class="ok">− owed to you</b>. Faded rows are planned.</p>
+  <div class="scroll"><table id="py-t"></table></div>
+  <h2 style="margin-top:24px">Work stretches</h2>
+  <p class="sub">Each unbroken run of paid days. Days past the extension limit are extension days. For each stretch, choose whether its extension days were paid out or counted towards your 183.</p>
+  <div class="scroll"><table id="py-s"></table></div>
+</div></section>
+<section data-tab="pay" class="band" style="padding-top:0" hidden><div class="wrap">
+  <h2>Payslips</h2>
+  <p class="sub">Upload your payslip PDFs. They stay on this phone and in your private repository. Each one is checked against your calendar. Tap any payslip or bonus to open it, edit it or delete it.</p>
+  <label class="scan" for="ps-in" style="border-color:var(--gold);color:var(--ink);max-width:420px;position:relative"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#b08a2e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="M12 17v-6m-3 3 3-3 3 3"/></svg>Upload payslips<input type="file" id="ps-in" accept="application/pdf,.pdf" multiple></label>
+  <div class="msg" id="ps-msg" role="status" style="color:var(--mut)"></div>
+  <div class="trips" id="ps-list" style="margin-top:10px"></div>
+</div></section>
+<section data-tab="pay" class="band" style="padding-top:0" hidden><div class="wrap">
+  <h2>Earnings</h2>
+  <p class="sub">A running total of everything on your uploaded payslips and bonuses for the pay year selected at the top. Tap a month to open that payslip or bonus.</p>
+  <div class="pcards" id="er-cards"></div>
+  <div class="scroll"><table id="er-t"></table></div>
+  <div class="acts"><label class="btn ghost" for="bn-in" style="display:inline-flex;align-items:center;position:relative">Add a bonus<input type="file" id="bn-in" accept="application/pdf,.pdf,image/*" style="position:absolute;width:1px;height:1px;opacity:0"></label><button class="btn ghost" type="button" id="dl-er">Download CSV</button></div>
+  <div class="msg" id="er-msg" role="status" style="color:var(--mut)"></div>
+</div></section>
+<section data-tab="pay" class="band" style="padding-top:0" hidden><div class="wrap">
+  <div class="card"><h2>Pay settings</h2>
+    <div class="sset">
+      <div><label for="ps-rate">Day rate ($)</label><input id="ps-rate" inputmode="decimal"></div>
+      <div><label for="ps-per">Days paid per month</label><input id="ps-per" inputmode="decimal"></div>
+      <div><label for="ps-out">Outstation per Angola day ($)</label><input id="ps-out" inputmode="decimal"></div>
+      <div><label for="ps-ext">Extension after (days)</label><input id="ps-ext" inputmode="numeric"></div>
+      <div><label for="ps-start">Pay year starts</label><select id="ps-start"></select></div>
+      <div><label for="ps-open">Carried in: days owed to you</label><input id="ps-open" inputmode="decimal"></div>
+      <div style="grid-column:span 2"><label for="ps-openn">Note</label><input id="ps-openn" placeholder="e.g. days from last year not paid"></div>
+    </div>
+    <p class="note">"Carried in" applies to the pay year selected above. Enter days the company still owes you from before that year (use a minus number if you owe them).</p>
+    <div class="acts"><button class="btn" type="button" id="ps-save">Save settings</button><span class="msg" id="ps-smsg" style="margin:0;color:var(--mut)"></span></div>
+  </div>
+</div></section>
+<nav class="nav" aria-label="Sections"><button type="button" data-t="travel" class="on">Travel days</button><button type="button" data-t="pay">Pay</button></nav>
+</main>
+
+<div class="ov" id="ov" hidden><div class="bar"><b id="ov-t"></b><button class="btn" type="button" id="ov-edit">Edit details</button><a class="btn ghost" id="ov-open" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:#fff" hidden>Open PDF</a><button class="btn red" type="button" id="ov-del">Delete</button><button class="btn ghost" type="button" id="ov-x" style="color:#fff">Close</button></div><form class="ovf" id="ovf" hidden autocomplete="off">
+  <label for="ovf-r">Route</label><input id="ovf-r" placeholder="e.g. LUANDA – JOHANNESBURG – DOHA">
+  <div class="row2"><div><label for="ovf-d">Flight date</label><input type="date" id="ovf-d"></div><div><label for="ovf-n">Note</label><input id="ovf-n" placeholder="e.g. Qatar Airways, booking ref"></div></div>
+  <div class="acts"><button class="btn" type="submit">Save</button><button class="btn ghost" type="button" id="ovf-x" style="color:#fff">Cancel</button></div>
+</form>
+<form class="ovf" id="ovp" hidden autocomplete="off">
+  <div class="row2"><div><label for="ovp-m">Month</label><input type="month" id="ovp-m"></div><div><label for="ovp-t">Total earnings ($)</label><input id="ovp-t" inputmode="decimal"></div></div>
+  <div class="row2"><div><label for="ovp-r">Deductions ($)</label><input id="ovp-r" inputmode="decimal"></div><div><label for="ovp-n">Net pay ($)</label><input id="ovp-n" inputmode="decimal"></div></div>
+  <div class="row2" id="ovp-od"><div><label for="ovp-o">Outstation ($)</label><input id="ovp-o" inputmode="decimal"></div><div><label for="ovp-d">Difference prev. period ($)</label><input id="ovp-d" inputmode="decimal"></div></div>
+  <div class="acts"><button class="btn" type="submit">Save</button><button class="btn ghost" type="button" id="ovp-x" style="color:#fff">Cancel</button></div>
+</form><div class="im" id="ov-im"></div></div>
+<script>
+{
+const DAY=864e5, $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ds=s=>{const[y,m,d]=s.split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/DAY)};
+const sd=n=>new Date(n*DAY).toISOString().slice(0,10);
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const nice=n=>{const t=new Date(n*DAY);return t.getUTCDate()+' '+MON[t.getUTCMonth()]+' '+t.getUTCFullYear()};
+const short=n=>{const t=new Date(n*DAY);return t.getUTCDate()+' '+MON[t.getUTCMonth()]};
+const ty=n=>{const t=new Date(n*DAY);return t.getUTCMonth()>=2?t.getUTCFullYear():t.getUTCFullYear()-1};
+const tyS=y=>ds(y+'-03-01'), tyE=y=>ds((y+1)+'-03-01')-1;
+const plusYear=n=>{const t=new Date(n*DAY);t.setUTCFullYear(t.getUTCFullYear()+1);return Math.round(t/DAY)-1};
+const now=new Date(), TODAY=ds(now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0'));
+const COL={RSA:'#2f8f5b',ANGOLA:'#c8402f',QATAR:'#7a2848',USA:'#2d5fb8',UK:'#6a4bb0',FERRY:'#0f8a9a'};
+const PAL=['#b36b12','#5b7c1d','#8a5a44','#3f6f8f','#9b3d8f','#4d6b62','#a05a2c','#55608f'];
+const col=c=>COL[c]||PAL[[...c].reduce((a,ch)=>a+ch.charCodeAt(0),0)%PAL.length];
+const norm=s=>s.trim().toUpperCase().replace(/^(SA|SOUTH AFRICA|ZA)$/,'RSA');
+
+let P=null, extra=[], PLU=0, TOMB={}, DOCS=[], SLIPS=[], PAY={x:{},s:{},open:{},u:0}, moves=[], M=null, selYear=ty(TODAY), editId=null;
+
+function build(){
+  const ms=[...moves].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.seq||0)-(b.seq||0));
+  const st=[];let prev=null;
+  for(const m of ms){ if(prev&&m.to===prev.to)continue;
+    const s=ds(m.d)+(prev&&prev.to==='RSA'&&m.to!=='RSA'?1:0);
+    st.push({c:m.to,s,id:m.id,d:m.d,note:m.note||''}); prev=m; }
+  if(!st.length) return null;
+  const last=Math.max(TODAY,st[st.length-1].s), H=tyE(ty(last)), base=st[0].s;
+  for(let i=0;i<st.length;i++) st[i].e=i<st.length-1?st[i+1].s-1:H;
+  const n=H-base+1, c=new Array(n), tr=new Uint8Array(n);
+  st.forEach((x,i)=>{for(let d=Math.max(x.s,base);d<=x.e;d++){c[d-base]=x.c;
+    if(x.c==='RSA'&&((d===x.s&&i>0)||(d===x.e&&i<st.length-1)))tr[d-base]=1;}});
+  return {st,base,H,c,tr};
+}
+const at=d=>(d<M.base||d>M.H)?null:{c:M.c[d-M.base],t:M.tr[d-M.base]};
+function count(a,b){let O=0,T=0,R=0;for(let d=Math.max(a,M.base);d<=Math.min(b,M.H);d++){const x=M.c[d-M.base];if(!x)continue;if(x!=='RSA')O++;else if(M.tr[d-M.base])T++;else R++;}return{O,T,R,SA:T+R};}
+function runs(upto){const r=[];let s=null;for(let d=M.base;d<=Math.min(M.H,upto);d++){const o=M.c[d-M.base]&&M.c[d-M.base]!=='RSA';if(o&&s===null)s=d;if(!o&&s!==null){r.push([s,d-1]);s=null;}}if(s!==null)r.push([s,Math.min(M.H,upto)]);return r;}
+function test(y,upto){
+  const R=runs(upto),ys=tyS(y),ye=tyE(y);let best=null;
+  const pre=new Int32Array(M.H-M.base+2);
+  for(let d=M.base;d<=M.H;d++){const x=M.c[d-M.base];pre[d-M.base+1]=pre[d-M.base]+(d<=upto&&x&&x!=='RSA'?1:0);}
+  const cnt=(a,b)=>{a=Math.max(a,M.base);b=Math.min(b,M.H);return b<a?0:pre[b-M.base+1]-pre[a-M.base];};
+  for(let s=ys-366;s<=ye;s++){const e=plusYear(s);if(!((s>=ys&&s<=ye)||(e>=ys&&e<=ye)))continue;
+    const o=cnt(s,e);let lr=0;for(const[a,b]of R){const l=Math.min(b,e)-Math.max(a,s)+1;if(l>lr)lr=l;}
+    const q=o>183&&lr>60, w={s,e,o,lr,q};
+    if(!best||(q&&!best.q)||(q===best.q&&o>best.o))best=w;}
+  return best;
+}
+function render(){
+  M=build();
+  renderDocs();
+  if(!M){$('where').textContent='No trips yet. Log your first travel day.';['stats','yr-note'].forEach(i=>$(i).textContent='');return;}
+  const here=at(Math.min(TODAY,M.H)), cy=ty(TODAY), stay=M.st.find(s=>TODAY>=s.s&&TODAY<=s.e);
+  const next=M.st.find(s=>s.s>TODAY);
+  $('where').innerHTML='Today you are in <b>'+esc(here?here.c:'?')+'</b>'+(stay?' · since '+esc(short(stay.s))+' ('+(TODAY-stay.s+1)+' days)':'')+(next?'<br>Next: '+esc(next.c)+' from '+esc(short(next.s)):'');
+  const so=count(tyS(cy),TODAY), all=count(tyS(cy),tyE(cy));
+  $('ty-label').textContent='Tax year '+cy+'/'+String((cy+1)%100).padStart(2,'0')+' (1 Mar '+cy+' – 28 Feb '+(cy+1)+'). Days you fly in or out of SA count as days in SA, not as full days outside.';
+  const st=(v,l,p,g)=>'<div class="stat"><div class="num'+(g?' g':'')+'">'+v+'</div><small>'+l+'</small><em>'+p+'</em></div>';
+  $('stats').innerHTML=st(so.O,'Full days out','year incl. plans: '+all.O,1)+st(so.T,'Travel days in SA','incl. plans: '+all.T)+st(so.R,'Tax days in SA','incl. plans: '+all.R)+st(so.SA,'Total days in SA','incl. plans: '+all.SA);
+  const r12=count(TODAY-364,TODAY);
+  $('yr-note').textContent='Last 12 months: '+r12.O+' full days out, '+r12.SA+' days in SA.';
+  // 183/60
+  const a=test(cy,TODAY),p=test(cy,M.H);
+  let h='<h2>183 / 60-day test · '+cy+'/'+String((cy+1)%100).padStart(2,'0')+'</h2>';
+  if(a.q)h+='<p><span class="badge b-ok">Met</span> with days already spent outside SA.</p>';
+  else if(p.q)h+='<p><span class="badge b-warn">On track</span> Met once your planned trips happen.</p>';
+  else h+='<p><span class="badge b-bad">Not met yet</span></p>';
+  const w=a.q?a:(p.q?p:a);
+  h+='<div class="kv"><span>Best 12-month window</span><b>'+esc(nice(w.s))+' – '+esc(nice(w.e))+'</b></div>'+
+     '<div class="kv"><span>Full days out in it</span><b class="'+(w.o>183?'ok':'bad')+'">'+w.o+' (need 184+)</b></div>'+
+     '<div class="kv"><span>Longest unbroken stretch</span><b class="'+(w.lr>60?'ok':'bad')+'">'+w.lr+' (need 61+)</b></div>';
+  if(!a.q)h+='<div class="kv"><span>Counting only days so far</span><b>'+a.o+' out · '+a.lr+' unbroken</b></div>';
+  h+='<p class="note">Exemption cap: R1.25 million of foreign employment income per tax year.</p>';
+  $('test').innerHTML=h;
+  // physical presence
+  const ys=[0,1,2,3,4,5].map(k=>cy-k).filter(y=>tyE(y)>=M.base);
+  let ph='<h2>Days in SA, last 6 tax years</h2><p class="note">For the physical presence test: more than 91 days in SA in this year and in each of the 5 before, plus more than 915 over those 5. Travel days count as SA days. This test only matters if you are not ordinarily resident in SA.</p>';
+  let sum5=0,allOver=true;
+  for(const y of ys){const c=count(tyS(y),y===cy?tyE(y):tyE(y)).SA;if(y!==cy)sum5+=c;if(c<=91)allOver=false;
+    ph+='<div class="kv"><span>'+y+'/'+String((y+1)%100).padStart(2,'0')+(y===cy?' (incl. plans)':'')+'</span><b class="'+(c>91?'warn':'ok')+'">'+c+' days</b></div>';}
+  const met=allOver&&sum5>915&&ys.length===6;
+  ph+='<div class="kv"><span>Previous 5 years together</span><b>'+sum5+' days</b></div><p><span class="badge '+(met?'b-bad':'b-ok')+'">'+(met?'Physical presence test met: resident by presence':'Physical presence test not met')+'</span></p>';
+  $('pp').innerHTML=ph;
+  P=payCalc();renderYears();renderCal();renderTrips();renderChips();renderPay();
+}
+function renderYears(){
+  const y0=ty(M.base),y1=ty(M.H);let h='<thead><tr><th>Tax year</th><th>Full days out</th><th>Travel days</th><th>Tax days in SA</th><th>Days in SA</th><th>Total</th><th>183/60</th><th>CSV</th></tr></thead><tbody>';
+  for(let y=y1;y>=y0;y--){const c=count(tyS(y),tyE(y)),t=test(y,y===ty(TODAY)?M.H:tyE(y));
+    h+='<tr'+(y===ty(TODAY)?' class="cur"':'')+'><td>'+y+'/'+String((y+1)%100).padStart(2,'0')+(y===ty(TODAY)?' *':'')+'</td><td><b>'+c.O+'</b></td><td>'+c.T+'</td><td>'+c.R+'</td><td>'+c.SA+'</td><td>'+(c.O+c.SA)+'</td><td class="'+(t.q?'ok':(y===y0?'':'bad'))+'">'+(t.q?'Met':(y===y0?'No earlier records':'Not met'))+'</td><td><button type="button" class="btn ghost sm" data-yr="'+y+'">Download</button></td></tr>';}
+  $('years').innerHTML=h+'</tbody>';
+  }
+function renderCal(){
+  const y0=ty(M.base),y1=ty(M.H);if(selYear>y1||selYear<y0)selYear=ty(Math.min(TODAY,M.H));
+  let yb='';for(let y=y1;y>=y0;y--)yb+='<button type="button" data-y="'+y+'" class="'+(y===selYear?'on':'')+'">'+y+'/'+String((y+1)%100).padStart(2,'0')+'</button>';
+  $('yrs').innerHTML=yb;
+  let h='<span></span>';for(let d=1;d<=31;d++)h+='<span class="dn">'+d+'</span>';const per={};
+  for(let k=0;k<12;k++){const mo=(k+2)%12,yr=selYear+(k>=10?1:0),dim=new Date(Date.UTC(yr,mo+1,0)).getUTCDate();
+    h+='<span class="m">'+MON[mo]+'</span>';
+    for(let d=1;d<=31;d++){if(d>dim){h+='<i class="x"></i>';continue;}
+      const n=Math.round(Date.UTC(yr,mo,d)/DAY),x=at(n);
+      if(!x||!x.c){h+='<i></i>';continue;}
+      per[x.c]=(per[x.c]||0)+1;const pi=P?P.day(n):null,sym=pi&&(pi.paid||pi.work)?(x.c==='ANGOLA'?'$$':'$'):'';
+      h+='<i data-n="'+n+'" class="'+(x.t?'t ':'')+(n>TODAY?'p ':'')+(n===TODAY?'td ':'')+(sym&&!pi.paid?'up':'')+'" style="background-color:'+col(x.c)+'" title="'+esc(nice(n)+' · '+x.c+(x.t?' (travel day)':'')+(sym?(pi.paid?' · paid':' · not paid'):''))+'">'+sym+'</i>';}}
+  $('cal').innerHTML=h;
+  $('dl-cal').textContent='Download '+selYear+'/'+String((selYear+1)%100).padStart(2,'0')+' calendar CSV';$('dl-msg').textContent='';
+  $('legend').innerHTML=Object.entries(per).sort((a,b)=>b[1]-a[1]).map(([c,v])=>'<span><i style="background:'+col(c)+'"></i>'+esc(c)+' '+v+'</span>').join('')+'<span><i style="background:'+col('RSA')+';background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 2px,transparent 2px 5px)"></i>Travel day</span><span><b style="color:#b08a2e">$</b> paid Qatar day</span><span><b style="color:#b08a2e">$$</b> paid Angola day</span><span><s style="color:var(--mut)">$</s> not paid</span>';
+  if(dayN===null)$('dayinfo').textContent='';
+}
+function renderTrips(){
+  const by={};for(const s0 of M.st){const k=s0.c;(by[k]=by[k]||{n:0,d:0});by[k].n++;by[k].d+=Math.min(s0.e,TODAY)>=s0.s?Math.min(s0.e,TODAY)-s0.s+1:0;}
+  const sel=$('tf'),cur=sel.value||'';
+  const opts=[['','Choose a country'],...Object.entries(by).sort((a,b)=>b[1].d-a[1].d).map(([c,v])=>[c,c+' · '+v.n+' trip'+(v.n>1?'s':'')+' · '+v.d+' days'])];
+  sel.innerHTML=opts.map(([v,l])=>'<option value="'+esc(v)+'">'+esc(l)+'</option>').join('');
+  sel.value=opts.some(o=>o[0]===cur)?cur:'';
+  const v=sel.value;let list=[...M.st].reverse();
+  list=v?list.filter(s0=>s0.c===v):[];
+  $('tf-sum').textContent=v?(v+': '+by[v].n+' trip'+(by[v].n>1?'s':'')+', '+by[v].d+' days so far'+(v==='RSA'?' (including travel days)':'')+'.'):'';
+  $('trips').innerHTML=list.map(s=>{const days=s.e-s.s+1,c=count(s.s,s.e),pl=s.s>TODAY;
+    return '<button type="button" class="trip" data-id="'+esc(s.id)+'"><i style="background:'+col(s.c)+'"></i><span><b>'+esc(s.c)+(pl?' <span class="badge b-warn">planned</span>':'')+'</b><small>'+esc(nice(s.s))+' – '+esc(nice(s.e))+' · travelled '+esc(s.d)+(s.c==='RSA'&&c.T?' · '+c.T+' travel day'+(c.T>1?'s':''):'')+(s.note?' · '+esc(s.note):'')+'</small></span><span class="d">'+days+'<small>days</small></span></button>';}).join('');
+}
+function renderChips(){
+  const freq={};for(const m of moves)freq[m.to]=(freq[m.to]||0)+(m.d>sd(TODAY-1100)?3:1);
+  for(const c of extra)if(!(c in freq))freq[c]=99;
+  const top=Object.entries(freq).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);
+  const shown=top.slice();for(const c of extra)if(!shown.includes(c))shown.push(c);
+  $('places').innerHTML=top.map(c=>'<option value="'+esc(c)+'">').join('');
+  const v=norm($('f-to').value||'');
+  if(v&&!shown.includes(v)&&top.includes(v))shown.push(v);
+  $('chips').innerHTML=shown.map(c=>'<button type="button" class="chip'+(c===v?' on':'')+'" data-c="'+esc(c)+'">'+esc(c)+'</button>').join('')+'<button type="button" class="chip new" id="np-open">+ New destination</button>';
+}
+function hint(){
+  const dv=$('f-d').value,to=norm($('f-to').value||'');if(!M||!dv||!to){$('f-hint').textContent='';return;}
+  const d=ds(dv),before=at(d-1)||at(d),from=before?before.c:'?';
+  let t;
+  if(from===to)t='You are already in '+to+' then. Check the date or place.';
+  else if(from==='RSA')t=short(d)+' counts as an SA travel day. '+to+' starts '+short(d+1)+'.';
+  else if(to==='RSA')t='Arriving home: '+short(d)+' counts as an SA travel day, not a full day out.';
+  else t=from+' to '+to+': both are outside SA, so '+short(d)+' is a full day out.';
+  $('f-hint').textContent=t;
+}
+function resetForm(){editId=null;$('f-title').textContent='Log a travel day';$('f-save').textContent='Save';$('f-cancel').hidden=true;$('f-del').hidden=true;$('f-del').dataset.arm='';$('f-del').textContent='Delete';$('f-to').value='';$('f-d').value=sd(TODAY);$('land-w').hidden=true;hint();renderChips&&M&&renderChips();}
+
+$('f-d').value=sd(TODAY);
+const WORK=new Set(['QATAR','ANGOLA']);
+function landDefault(d,to){if(!d||!WORK.has(to))return '';const b=M?at(ds(d)-1):null;return (b&&b.c==='RSA'&&to==='QATAR')?sd(ds(d)+1):d;}
+function landShow(keep){const to=norm($('f-to').value||''),d=$('f-d').value;const on=WORK.has(to);$('land-w').hidden=!on;
+  if(on&&!keep){const prev=editId&&moves.find(m=>m.id===editId);$('f-land').value=(prev&&prev.land&&prev.to===to)?prev.land:landDefault(d,to);}}
+$('f').addEventListener('input',e=>{hint();if(M)renderChips();if(e.target.id!=='f-land')landShow();});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;
+  if(b.id==='np-open'){$('newp').hidden=false;$('np-in').focus();return;}$('f-to').value=b.dataset.c;hint();renderChips();landShow();});
+$('f-cancel').addEventListener('click',()=>{resetForm();$('f-msg').textContent='';});
+$('f').addEventListener('submit',e=>{e.preventDefault();
+  const d=$('f-d').value,to=norm($('f-to').value);if(!d||!to)return;
+  const u=Date.now(),land=WORK.has(to)&&$('f-land').value&&$('f-land').value!==landDefault(d,to)?$('f-land').value:'';
+  if(editId){moves=moves.map(m=>m.id===editId?{...m,d,to,land,u}:m);$('f-msg').textContent='Updated.';}
+  else{moves=[...moves,{id:'t'+u.toString(36)+Math.random().toString(36).slice(2,6),d,to,land,seq:u,note:'',u}];$('f-msg').textContent='Saved: '+to+' on '+nice(ds(d))+'.';}
+  persist();resetForm();render();});
+$('f-del').addEventListener('click',()=>{const b=$('f-del');
+  if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Tap again to delete';return;}
+  TOMB[editId]=Date.now();moves=moves.filter(m=>m.id!==editId);persist();$('f-msg').textContent='Deleted.';resetForm();render();});
+$('trips').addEventListener('click',e=>{const b=e.target.closest('.trip');if(!b)return;const m=moves.find(x=>x.id===b.dataset.id);if(!m)return;
+  editId=m.id;$('f-d').value=m.d;$('f-to').value=m.to;landShow();$('f-title').textContent='Edit trip';$('f-save').textContent='Update';$('f-cancel').hidden=false;$('f-del').hidden=false;$('f-msg').textContent='';hint();renderChips();
+  $('f').scrollIntoView({behavior:'smooth',block:'start'});});
+$('tf').addEventListener('change',()=>{if(M)renderTrips();});
+$('yrs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;selYear=+b.dataset.y;renderCal();});
+let dayN=null;
+function dayInfo(){const n=dayN;if(n===null)return;const x=at(n);if(!x)return;const pi=P.day(n),k=sd(n),ov=PAY.x&&k in PAY.x;
+  $('dayinfo').innerHTML=esc(nice(n)+': '+x.c+(x.c==='RSA'?(x.t?' · travel day (counts as a day in SA)':' · tax day in SA'):' · full day out')+(n>TODAY?' · planned':''))+
+   '<br><b>'+(pi.paid?'Pay day'+(x.c==='ANGOLA'?' + outstation':''):'Not a pay day')+'</b>'+(ov?' (set by you)':(pi.why?' ('+esc(pi.why)+')':''))+
+   '<div class="dayact"><button class="btn sm" type="button" data-pay="'+(pi.paid?0:1)+'">'+(pi.paid?'Mark as not paid':'Mark as paid')+'</button>'+(ov?'<button class="btn ghost sm" type="button" data-pay="r">Back to automatic</button>':'')+'</div>';}
+$('cal').addEventListener('click',e=>{const i=e.target.closest('i[data-n]');if(!i)return;dayN=+i.dataset.n;dayInfo();});
+$('dayinfo').addEventListener('click',e=>{const b=e.target.closest('button[data-pay]');if(!b||dayN===null)return;const k=sd(dayN),x={...(PAY.x||{})};
+  if(b.dataset.pay==='r')delete x[k];else x[k]=+b.dataset.pay;PAY={...PAY,x,u:Date.now()};persist();const keep=dayN;render();dayN=keep;dayInfo();});
+$('csv').addEventListener('click',async()=>{if(!M)return;
+  const rows=['From,To,Place,Days,Travel days in SA,Full days out'].concat(M.st.map(s=>{const c=count(s.s,s.e);return [sd(s.s),sd(s.e),'"'+s.c.replace(/"/g,'""')+'"',s.e-s.s+1,c.T,c.O].join(',');}));
+  try{await navigator.clipboard.writeText(rows.join('\n'));$('csv-msg').textContent='Copied '+M.st.length+' trips. Paste into Excel.';}catch(e){$('csv-msg').textContent='Copy was blocked by the browser.';}});
+
+const addPlace=async()=>{const v=norm($('np-in').value||'');if(!v)return;
+  if(!extra.includes(v)&&!moves.some(m=>m.to===v)){extra=[...extra,v];
+    PLU=Date.now();persist();}
+  $('f-to').value=v;$('np-in').value='';$('newp').hidden=true;hint();renderChips();};
+$('np-add').addEventListener('click',addPlace);
+$('np-in').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addPlace();}});
+const yl=y=>y+'/'+String((y+1)%100).padStart(2,'0');
+const q=v=>{v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+async function fileOut(name,data,type,msg){
+  const blob=new Blob([data],{type});
+  try{const f=new File([blob],name,{type});
+    if(navigator.canShare&&navigator.canShare({files:[f]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){await navigator.share({files:[f],title:name});$(msg).textContent='Shared '+name+'.';return;}}catch(e){if(e&&e.name==='AbortError'){$(msg).textContent='Cancelled.';return;}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);$(msg).textContent='Saved '+name+'.';}
+async function save(name,rows,msg){fileOut(name,'﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv',msg);}
+$('dl-cal').addEventListener('click',()=>{if(!M)return;const y=selYear,rows=[['Travel dates '+yl(y)+' (1 Mar '+y+' - 28 Feb '+(y+1)+')'],[]];
+  const head=['Month','Row'];for(let d=1;d<=31;d++)head.push(d);head.push('Total');rows.push(head);
+  const tot={O:0,T:0,I:0};
+  for(let k=0;k<12;k++){const mo=(k+2)%12,yr=y+(k>=10?1:0),dim=new Date(Date.UTC(yr,mo+1,0)).getUTCDate();
+    const P=[],O=[],I=[],T=[];
+    for(let d=1;d<=31;d++){const x=d<=dim?at(Math.round(Date.UTC(yr,mo,d)/DAY)):null;
+      if(!x||!x.c){P.push('');O.push('');I.push('');T.push('');continue;}
+      P.push(x.c);O.push(x.c!=='RSA'?1:'');I.push(x.c==='RSA'?1:'');T.push(x.c==='RSA'&&x.t?1:'');}
+    const sm=a=>a.reduce((s,v)=>s+(v||0),0),so=sm(O),si=sm(I),st=sm(T);tot.O+=so;tot.I+=si;tot.T+=st;
+    const name=MON[mo].toUpperCase()+' '+yr;
+    rows.push([name,'Place',...P,'']);rows.push([name,'Out of country',...O,so]);rows.push([name,'In country',...I,si]);rows.push([name,'Travel day (in SA)',...T,st]);rows.push([]);}
+  rows.push(['','Full days out (tax days)',...Array(31).fill(''),tot.O]);
+  rows.push(['','Travel days',...Array(31).fill(''),tot.T]);
+  rows.push(['','Tax days in SA',...Array(31).fill(''),tot.I-tot.T]);
+  rows.push(['','Total days in SA',...Array(31).fill(''),tot.I]);
+  rows.push(['','Year total',...Array(31).fill(''),tot.O+tot.I]);
+  if(y===ty(TODAY))rows.push(['','Includes planned trips after '+sd(TODAY)]);
+  save('Travel-dates-'+y+'-'+(y+1)+'.csv',rows,'dl-msg');});
+$('dl-yrs').addEventListener('click',()=>{if(!M)return;const rows=[['Tax year','Full days out','Travel days','Tax days in SA','Days in SA','Total','183/60 test','Best 12-month window','Full days out in window','Longest unbroken stretch']];
+  const y0=ty(M.base),y1=ty(M.H);
+  for(let y=y0;y<=y1;y++){const c=count(tyS(y),tyE(y)),t=test(y,y===ty(TODAY)?M.H:tyE(y));
+    rows.push([yl(y)+(y===ty(TODAY)?' (incl. planned)':''),c.O,c.T,c.R,c.SA,c.O+c.SA,t.q?'Met':(y===y0?'No earlier records':'Not met'),sd(t.s)+' to '+sd(t.e),t.o,t.lr]);}
+  save('Travel-dates-every-tax-year.csv',rows,'dl-msg2');});
+
+$('years').addEventListener('click',e=>{const b=e.target.closest('button[data-yr]');if(!b||!M)return;const y=+b.dataset.yr,cur=y===ty(TODAY);
+  const c=count(tyS(y),tyE(y)),t=test(y,cur?M.H:tyE(y)),y0=ty(M.base);
+  const rows=[['Travel dates tax year '+yl(y)+' (1 Mar '+y+' - 28 Feb '+(y+1)+')'+(cur?' incl. planned trips after '+sd(TODAY):'')],[],
+   ['Full days out','Travel days','Tax days in SA','Days in SA','Total','183/60 test','Best 12-month window','Full days out in window','Longest unbroken stretch'],
+   [c.O,c.T,c.R,c.SA,c.O+c.SA,t.q?'Met':(y===y0?'No earlier records':'Not met'),sd(t.s)+' to '+sd(t.e),t.o,t.lr],[],
+   ['Trips in this tax year'],['From','To','Place','Days','Travel days in SA','Full days out']];
+  for(const s0 of M.st){const a=Math.max(s0.s,tyS(y)),z=Math.min(s0.e,tyE(y));if(z<a)continue;const k=count(a,z);rows.push([sd(a),sd(z),s0.c,z-a+1,k.T,k.O]);}
+  save('Travel-dates-tax-year-'+y+'-'+(y+1)+'.csv',rows,'dl-msg2');});
+
+
+// ---------- pay ----------
+const PS=()=>{const x=PAY.s||{},n=(v,d)=>{const f=parseFloat(v);return isFinite(f)?f:d;};return{rate:n(x.rate,0),per:n(x.per,0),out:n(x.out,0),ext:Math.round(n(x.ext,42)),start:Math.round(n(x.start,1)),};};
+function payCalc(){if(!M)return null;const S=PS(),n=M.H-M.base+1,auto=new Int8Array(n).fill(-1),why=[];
+  const ms=[];for(const m of[...moves].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.seq||0)-(b.seq||0)))if(!ms.length||ms[ms.length-1].to!==m.to)ms.push(m);
+  for(let i=0;i<ms.length;i++){if(!WORK.has(ms[i].to)||(i>0&&WORK.has(ms[i-1].to)))continue;
+    const pv=ms[i-1],d=ds(ms[i].d);const A=ms[i].land?ds(ms[i].land):((pv&&pv.to==='RSA'&&ms[i].to==='QATAR'&&pv.d!==ms[i].d)?d+1:d);
+    let j=i+1;while(j<ms.length&&WORK.has(ms[j].to))j++;const X=j<ms.length?ds(ms[j].d):M.H+1;
+    if(A>=M.base&&A<=M.H){auto[A-M.base]=0;why[A-M.base]='day you landed';}
+    for(let k=Math.max(A+1,M.base);k<Math.min(X,M.H+1);k++)auto[k-M.base]=1;
+    if(X<=M.H&&X>=M.base&&WORK.has(M.c[X-M.base])){auto[X-M.base]=0;why[X-M.base]='day you left';}}
+  const paid=new Uint8Array(n),ext=new Uint8Array(n),pos=new Int32Array(n),x=PAY.x||{};
+  for(let k=0;k<n;k++){const o=x[sd(M.base+k)];paid[k]=o!==undefined?(o?1:0):(auto[k]===1?1:0);}
+  const runs=[];let r=null;for(let k=0;k<n;k++){if(paid[k]){if(!r){r={s:k,e:k};runs.push(r);}else r.e=k;pos[k]=k-r.s+1;if(pos[k]>S.ext)ext[k]=1;}else r=null;}
+  const xs=PAY.xs||{};for(const q of runs){if(q.e-q.s+1<=S.ext)continue;const m=xs[sd(q.s+M.base)]==='count'?1:2;for(let k=q.s;k<=q.e;k++)if(ext[k])ext[k]=m;}
+  return{S,paid,ext,runs:runs.map(q=>({s:q.s+M.base,e:q.e+M.base})),
+    day:dn=>{const k=dn-M.base;if(k<0||k>=n)return{paid:false,work:false};return{paid:!!paid[k],work:auto[k]>=0||WORK.has(M.c[k]),why:why[k]||'',ext:!!ext[k]};}};}
+const pyS=(y,S)=>Math.round(Date.UTC(y,S.start-1,1)/DAY),pyE=(y,S)=>Math.round(Date.UTC(y+1,S.start-1,1)/DAY)-1;
+const yOf=(n,S)=>{const t=new Date(n*DAY);return t.getUTCMonth()+1>=S.start?t.getUTCFullYear():t.getUTCFullYear()-1;};
+const f2=v=>(Math.round(v*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fd=v=>{const r=Math.round(v*100)/100;return(Number.isInteger(r)?String(r):r.toFixed(2));};
+const ymOf=(y,mo)=>y+'-'+String(mo+1).padStart(2,'0');
+function payYear(y){const S=P.S,rows=[],a0=pyS(y,S);let bal=-(parseFloat((PAY.open||{})[y])||0);const open=bal;
+  for(let k=0;k<12;k++){const t=new Date(a0*DAY);const yr=t.getUTCFullYear()+Math.floor((t.getUTCMonth()+k)/12),mo=(t.getUTCMonth()+k)%12;
+    const a=Math.round(Date.UTC(yr,mo,1)/DAY),b=Math.round(Date.UTC(yr,mo+1,1)/DAY)-1;let q=0,an=0,ex=0;
+    let xp=0;for(let d=Math.max(a,M.base);d<=Math.min(b,M.H);d++){const i=d-M.base;if(!P.paid[i])continue;if(M.c[i]==='ANGOLA')an++;else q++;if(P.ext[i])ex++;if(P.ext[i]===2)xp++;}
+    const ym=ymOf(yr,mo),slip=SLIPS.find(z=>z.ym===ym&&z.kind!=='bonus'),fut=a>TODAY;
+    const pd=slip&&slip.total&&S.rate>0?Math.round(((slip.total-(slip.out||0)-(slip.diff||0)-(slip.extp||0))/S.rate)*100)/100:S.per;
+    const cnt=q+an-xp;bal+=pd-cnt;
+    rows.push({ym,label:MON[mo]+' '+yr,a,b,q,an,ex,xp,cnt,pd,bal,slip,fut,cur:a<=TODAY&&b>=TODAY,due:an*S.out,got:slip?(slip.out||0)+(slip.diff||0):null});}
+  return{rows,open};}
+function renderPay(){if(!P)return;const S=P.S,sel=$('py-y'),y0=yOf(M.base,S),y1=yOf(M.H,S),cur=sel.value?+sel.value:yOf(TODAY,S);
+  sel.innerHTML='';for(let y=y1;y>=y0;y--){const e=new Date(pyE(y,S)*DAY);sel.insertAdjacentHTML('beforeend','<option value="'+y+'">'+MON[S.start-1]+' '+y+' – '+MON[e.getUTCMonth()]+' '+e.getUTCFullYear()+'</option>');}
+  sel.value=String(Math.min(Math.max(cur,y0),y1));const y=+sel.value,Y=payYear(y),R=Y.rows;
+  const past=R.filter(r=>r.a<=TODAY),last=past.length?past[past.length-1]:null;
+  const sum=(L,f)=>L.reduce((a,r)=>a+f(r),0);
+  const wk=sum(past,r=>r.cnt),wkAll=sum(R,r=>r.cnt),pdNow=sum(past,r=>r.pd),ex=sum(R,r=>r.ex),balNow=last?last.bal:Y.open,balEnd=R[11].bal;
+  const thru=last?last.label:'';
+  const owe=b=>b<0?'owed to you':b>0?'paid ahead (you owe days)':'square';
+  const withSlip=R.filter(r=>r.slip),outShort=sum(withSlip,r=>r.due)-sum(withSlip,r=>r.got);
+  $('py-cards').innerHTML=
+   '<div class="pc"><div class="num">'+fd(wk)+'</div><small>Days worked to end of '+esc(thru)+'<br>'+fd(wkAll)+' by year end incl. plans</small></div>'+
+   '<div class="pc"><div class="num">'+fd(pdNow)+'</div><small>Days paid to end of '+esc(thru)+'<br>'+fd(sum(R,r=>r.pd))+' for the full year</small></div>'+
+   '<div class="pc gold"><div class="num '+(balNow<0?'ok':balNow>0?'bad':'')+'">'+fd(Math.abs(balNow))+'</div><small>Days '+owe(balNow)+' at end of '+esc(thru)+'<br>$'+f2(Math.abs(balNow)*S.rate)+'</small></div>'+
+   '<div class="pc"><div class="num '+(balEnd<0?'ok':balEnd>0?'bad':'')+'">'+fd(Math.abs(balEnd))+'</div><small>Days '+owe(balEnd)+' at year end<br>$'+f2(Math.abs(balEnd)*S.rate)+'</small></div>'+
+   '<div class="pc"><div class="num">'+ex+'</div><small>Extension days<br>'+(sum(R,r=>r.ex-r.xp))+' towards 183 · '+sum(R,r=>r.xp)+' paid out ($'+f2(sum(R,r=>r.xp)*S.rate)+')</small></div>'+
+   '<div class="pc"><div class="num">'+sum(R,r=>r.an)+'</div><small>Angola pay days this year<br>outstation $'+f2(sum(R,r=>r.due))+'</small></div>'+
+   (withSlip.length?'<div class="pc"><div class="num '+(Math.abs(outShort)<0.01?'':outShort>0?'ok':'bad')+'">$'+f2(Math.abs(outShort))+'</div><small>Outstation '+(Math.abs(outShort)<0.01?'all paid':outShort>0?'still owed to you':'overpaid')+'<br>checked against '+withSlip.length+' payslip'+(withSlip.length>1?'s':'')+'</small></div>':'<div class="pc"><div class="num">–</div><small>Outstation not checked yet<br>upload payslips below</small></div>')+
+   '<div class="pc"><div class="num">'+withSlip.length+'/12</div><small>Payslips uploaded<br>for this pay year</small></div>';
+  if(!(S.rate>0&&S.per>0)){$('py-note').innerHTML='<b class="bad">Enter your day rate, days paid per month and outstation rate in Pay settings at the bottom of this page.</b>';}else
+  $('py-note').textContent=(Y.open?'Includes '+fd(Math.abs(Y.open))+' days carried in '+(Y.open<0?'owed to you':'that you owe')+((PAY.openN||{})[y]?' ('+PAY.openN[y]+')':'')+'. ':'')+'Day rate $'+f2(S.rate)+' · '+fd(S.per)+' days a month · outstation $'+f2(S.out)+' per Angola day.';
+  let h='<thead><tr><th>Month</th><th>Qatar</th><th>Angola</th><th>Ext</th><th>Worked</th><th>Paid</th><th>Balance</th><th>Outstation due</th><th>Outstation paid</th></tr></thead><tbody>';
+  if(Y.open)h+='<tr><td>Carried in</td><td></td><td></td><td></td><td></td><td></td><td class="'+(Y.open<0?'neg':'pos')+'">'+(Y.open>0?'+':'')+fd(Y.open)+'</td><td></td><td></td></tr>';
+  for(const r of R)h+='<tr class="'+(r.fut?'fut':'')+'"><td>'+esc(r.label)+(r.cur?' *':'')+'</td><td>'+(r.q||'')+'</td><td>'+(r.an||'')+'</td><td>'+(r.ex?r.ex+(r.xp?(r.xp===r.ex?' paid':' ('+r.xp+' paid)'):''):'')+'</td><td>'+fd(r.cnt)+'</td><td>'+fd(r.pd)+(r.slip?' ✓':'')+'</td><td class="'+(r.bal<0?'neg':r.bal>0?'pos':'')+'">'+(r.bal>0?'+':'')+fd(r.bal)+'</td><td>'+(r.due?'$'+f2(r.due):'')+'</td><td>'+(r.got===null?'':'$'+f2(r.got)+(r.slip.diff?' <small>(incl. $'+f2(r.slip.diff)+' late)</small>':''))+'</td></tr>';
+  $('py-t').innerHTML=h+'</tbody>';
+  const a0=pyS(y,S),e0=pyE(y,S),st=P.runs.filter(q=>q.e>=a0&&q.s<=e0);
+  $('py-s').innerHTML='<thead><tr><th>From</th><th>To</th><th>Qatar</th><th>Angola</th><th>Days</th><th>Extension</th><th>Extension days are</th></tr></thead><tbody>'+(st.length?st.map(q=>{let qa=0,an=0,ex=0,m=0;for(let d=q.s;d<=q.e;d++){const i=d-M.base;if(M.c[i]==='ANGOLA')an++;else qa++;if(P.ext[i]){ex++;m=P.ext[i];}}
+    return '<tr class="'+(q.s>TODAY?'fut':'')+'"><td>'+esc(nice(q.s))+'</td><td>'+esc(nice(q.e))+'</td><td>'+(qa||'')+'</td><td>'+(an||'')+'</td><td><b>'+(q.e-q.s+1)+'</b></td><td>'+(ex||'')+'</td><td>'+(ex?'<select class="xsel" data-s="'+sd(q.s)+'"><option value="pay"'+(m===2?' selected':'')+'>Paid out ($'+f2(ex*S.rate)+')</option><option value="count"'+(m===1?' selected':'')+'>Counted towards 183</option></select>':'')+'</td></tr>';}).join(''):'<tr><td colspan="7">No paid days in this pay year.</td></tr>')+'</tbody>';
+  // payslips list
+  const L=SLIPS.filter(z=>z.kind!=='bonus'&&R.some(r=>r.ym===z.ym)).sort((p,q)=>p.ym<q.ym?1:-1),other=SLIPS.filter(z=>z.kind!=='bonus'&&!R.some(r=>r.ym===z.ym));
+  const late={},open_=[];for(const r of R){if(!r.slip)continue;const sh=r.due-(r.slip.out||0);let dv=r.slip.diff||0;
+    while(dv>0.005&&open_.length){const o=open_[0],t=Math.min(o.amt,dv);o.amt-=t;dv-=t;if(o.amt<0.005){late[o.ym]=r.label;open_.shift();}}
+    if(sh>0.005)open_.push({ym:r.ym,amt:sh});}
+  $('ps-list').innerHTML=(L.length?'':'<p class="note">No payslips for this pay year yet.</p>')+L.map(z=>{const r=R.find(q=>q.ym===z.ym);const d=(z.out||0)-r.due;
+    const chk=Math.abs(d)<0.01?'<span class="ok">Outstation matches calendar ('+r.an+' days)</span>':(d<0&&late[z.ym])?'<span class="ok">Outstation for '+r.an+' Angola days ($'+f2(r.due)+') paid late in '+esc(late[z.ym])+'</span>':'<span class="bad">Outstation $'+f2(z.out||0)+' vs $'+f2(r.due)+' for '+r.an+' Angola days ('+(d<0?'short $'+f2(-d):'over $'+f2(d))+')</span>';
+    return '<button type="button" class="tk" data-p="'+esc(z.id)+'"><span class="pdf">PDF</span><span><b>'+esc(r.label)+' · $'+f2(z.total||0)+'</b><small>'+fd(r.pd)+' days paid'+(z.diff?' · $'+f2(z.diff)+' for earlier months':'')+' · net $'+f2(z.net||0)+'</small><small>'+chk+'</small></span></button>';}).join('')+
+    (other.length?'<p class="note">'+other.length+' payslip(s) in other pay years.</p>':'')+
+    (()=>{const a0=pyS(y,S),e0=pyE(y,S),B=SLIPS.filter(z=>z.kind==='bonus'&&(!z.ym||(ds(z.ym+'-01')>=a0&&ds(z.ym+'-01')<=e0))),N=SLIPS.filter(z=>z.kind!=='bonus'&&!z.ym);
+      return [...B,...N].map(z=>'<button type="button" class="tk" data-p="'+esc(z.id)+'"><span class="pdf">'+(z.kind==='bonus'?'BONUS':'PDF')+'</span><span><b>'+(z.kind==='bonus'?'Bonus':'Payslip')+' · '+(z.ym?esc(MON[+z.ym.slice(5)-1]+' '+z.ym.slice(0,4)):'<span class="bad">month missing</span>')+' · $'+f2(z.total||0)+'</b><small>Tap to open, edit or delete</small></span></button>').join('');})();
+  renderEarn(y);
+  // settings fields
+  if(!$('ps-start').options.length)$('ps-start').innerHTML=MON.map((m,i)=>'<option value="'+(i+1)+'">'+m+'</option>').join('');
+  if(!document.querySelector('.sset').contains(document.activeElement)){$('ps-rate').value=S.rate;$('ps-per').value=S.per;$('ps-out').value=S.out;$('ps-ext').value=S.ext;$('ps-start').value=S.start;$('ps-open').value=(PAY.open||{})[y]||'';$('ps-openn').value=(PAY.openN||{})[y]||'';}}
+$('py-y').addEventListener('change',()=>{if(P)renderPay();});
+$('py-s').addEventListener('change',e=>{const el=e.target.closest('.xsel');if(!el)return;const xs={...(PAY.xs||{})};xs[el.dataset.s]=el.value;PAY={...PAY,xs,u:Date.now()};persist();render();});
+$('ps-save').addEventListener('click',()=>{const y=+$('py-y').value,n=id=>parseFloat($(id).value);
+  const s2={rate:n('ps-rate'),per:n('ps-per'),out:n('ps-out'),ext:n('ps-ext'),start:+$('ps-start').value};
+  if(![s2.rate,s2.per,s2.out,s2.ext].every(v=>isFinite(v)&&v>=0)){$('ps-smsg').textContent='Check the numbers.';return;}
+  const open={...(PAY.open||{})},openN={...(PAY.openN||{})};const ov=parseFloat($('ps-open').value);if(isFinite(ov)&&ov!==0)open[y]=ov;else delete open[y];
+  const nt=$('ps-openn').value.trim().slice(0,100);if(nt)openN[y]=nt;else delete openN[y];
+  PAY={...PAY,s:s2,open,openN,u:Date.now()};persist();render();$('ps-smsg').textContent='Saved.';});
+// payslip upload
+const MN=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
+function parseSlip(t){const U=t.replace(/\s+/g,' ');const num=re=>{const m=U.match(re);return m?parseFloat(m[1].replace(/,/g,'')):0;};
+  const pm=U.match(/Period\s*:?\s*([A-Za-z]+)\s+(\d{4})/i);let ym='';if(pm){const i=MN.findIndex(m=>m.startsWith(pm[1].toUpperCase().slice(0,3)));if(i>=0)ym=pm[2]+'-'+String(i+1).padStart(2,'0');}
+  return{ym,basic:num(/Basic Salary\s*([\d,]+\.\d{2})/i),out:num(/Outstation Allowance\s*([\d,]+\.\d{2})/i),diff:num(/Difference Prev\.?\s*Period\s*([\d,]+\.\d{2})/i),
+    total:num(/\bTotal\s+([\d,]+\.\d{2})/),net:num(/Net Pay\s*([\d,]+\.\d{2})/i)||num(/([\d,]+\.\d{2})\s*Net Pay/i),ret:num(/Retention\s*([\d,]+\.\d{2})/i),ded:num(/Total Deductions\s*([\d,]+\.\d{2})/i),extp:num(/Extension[A-Za-z .]*\s([\d,]+\.\d{2})/i)};}
+$('ps-in').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';const msg=$('ps-msg');let ok=0,bad=[];
+  for(const f of files){msg.textContent='Reading '+f.name+'…';
+    try{const doc=await pdfOpen(f);const p=parseSlip(await pdfText(doc));const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      await IDB.put(id,f);const old=p.ym?SLIPS.filter(z=>z.ym===p.ym&&z.kind!=='bonus'):[];for(const o of old){TOMB[o.id]=Date.now();IDB.del(o.id).catch(()=>{});}
+      SLIPS=[...SLIPS.filter(z=>!old.includes(z)),{id,mime:'application/pdf',name:String(f.name||'').slice(0,80),...p,added:sd(TODAY),u:Date.now()}];
+      if(p.ym&&p.total)ok++;else bad.push(f.name);}catch(err){bad.push(f.name);}}
+  persist();render();
+  if(ok){const ys=SLIPS.filter(z=>z.ym).map(z=>z.ym).sort().pop();if(ys){const S=PS();const yy=yOf(ds(ys+'-01'),S);$('py-y').value=String(yy);renderPay();}}
+  msg.textContent=(ok?'Read '+ok+' payslip'+(ok>1?'s':'')+'. ':'')+(bad.length?'Couldn’t read the month or total on: '+bad.join(', ')+'. Open it below and tap Edit details to fill them in.':'');});
+$('ps-list').addEventListener('click',e=>{const b=e.target.closest('.tk[data-p]');if(!b)return;const z=SLIPS.find(x=>x.id===b.dataset.p);if(z)openDoc(z,'ps');});
+
+function payDateYm(t){const m=t.toUpperCase().replace(/\s+/g,' ').match(/PAYMENT DATE\s*:?\s*(\d{1,2})[-\/.](\d{1,2})[-\/.](20\d\d)/);return m&&+m[2]>=1&&+m[2]<=12?m[3]+'-'+String(+m[2]).padStart(2,'0'):'';}
+function findYm(t){const U=t.toUpperCase().replace(/\s+/g,' ').replace(/JOIN(ING)? DATE\s*:?\s*[\d\/.-]+/g,' ');const M3=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];let m;const ok=(y,mo)=>y>=2015&&y<=2040&&mo>=0&&mo<12?y+'-'+String(mo+1).padStart(2,'0'):'';
+  if(m=U.match(/\b(\d{1,2})(?:ST|ND|RD|TH)?[\s-]+(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?[\s,-]+(20\d\d)\b/))return ok(+m[3],M3.indexOf(m[2]));
+  if(m=U.match(/\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?\s+(?:\d{1,2}(?:ST|ND|RD|TH)?,?\s+)?(20\d\d)\b/))return ok(+m[2],M3.indexOf(m[1]));
+  if(m=U.match(/\b(20\d\d)[-\/.](\d{1,2})[-\/.](\d{1,2})\b/))return ok(+m[1],+m[2]-1);
+  if(m=U.match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d\d)\b/))return ok(+m[3],+m[2]-1);
+  return '';}
+function earnRows(y){const S=P.S,a0=pyS(y,S),e0=pyE(y,S);
+  return SLIPS.filter(z=>z.ym&&ds(z.ym+'-01')>=a0&&ds(z.ym+'-01')<=e0).sort((p,q)=>p.ym<q.ym?-1:p.ym>q.ym?1:(p.kind==='bonus')-(q.kind==='bonus'));}
+function renderEarn(y){const L=earnRows(y);let rg=0,rn=0;const T={g:0,o:0,l:0,d:0,n:0,b:0};
+  let h='<thead><tr><th>Month</th><th>Gross</th><th>Outstation</th><th>Late pay</th><th>Deductions</th><th>Net</th><th>Running net</th></tr></thead><tbody>';
+  for(const z of L){const g=z.total||0,d=z.ded||z.ret||0,n=z.net||Math.max(0,g-d),o=z.kind==='bonus'?0:(z.out||0),l=z.kind==='bonus'?0:(z.diff||0);rg+=g;rn+=n;T.g+=g;T.o+=o;T.l+=l;T.d+=d;T.n+=n;if(z.kind==='bonus')T.b+=g;
+    h+='<tr class="erow" data-p="'+esc(z.id)+'"><td><u>'+esc(MON[+z.ym.slice(5)-1]+' '+z.ym.slice(0,4))+'</u>'+(z.kind==='bonus'?' <span class="badge b-warn">bonus</span>':'')+'</td><td>$'+f2(g)+'</td><td>'+(o?'$'+f2(o):'')+'</td><td>'+(l?'$'+f2(l):'')+'</td><td>'+(d?'$'+f2(d):'')+'</td><td>$'+f2(n)+'</td><td><b>$'+f2(rn)+'</b></td></tr>';}
+  if(!L.length)h+='<tr><td colspan="7">No payslips for this pay year yet.</td></tr>';
+  else h+='<tr><td><b>Total</b></td><td><b>$'+f2(T.g)+'</b></td><td><b>$'+f2(T.o)+'</b></td><td><b>$'+f2(T.l)+'</b></td><td><b>$'+f2(T.d)+'</b></td><td><b>$'+f2(T.n)+'</b></td><td></td></tr>';
+  $('er-t').innerHTML=h+'</tbody>';
+  $('er-cards').innerHTML='<div class="pc gold"><div class="num">$'+f2(T.n)+'</div><small>Total net received<br>'+L.filter(z=>z.kind!=='bonus').length+' payslips'+(T.b?' + bonus':'')+'</small></div>'+
+    '<div class="pc"><div class="num">$'+f2(T.g)+'</div><small>Total gross earnings</small></div>'+
+    '<div class="pc"><div class="num">$'+f2(T.d)+'</div><small>Total deductions<br>(retention)</small></div>'+
+    '<div class="pc"><div class="num">$'+f2(T.o+T.l)+'</div><small>Outstation received<br>incl. late payments</small></div>'+
+    (T.b?'<div class="pc"><div class="num">$'+f2(T.b)+'</div><small>Bonus</small></div>':'');}
+$('er-t').addEventListener('click',e=>{const tr=e.target.closest('tr[data-p]');if(!tr)return;const z=SLIPS.find(x=>x.id===tr.dataset.p);if(z)openDoc(z,'ps');});
+$('dl-er').addEventListener('click',()=>{if(!P)return;const y=+$('py-y').value,L=earnRows(y);let rn=0;
+  const rows=[['Earnings pay year '+$('py-y').selectedOptions[0].textContent],[],['Month','Type','Gross','Outstation','Late pay','Deductions','Net','Running net']];
+  for(const z of L){const g=z.total||0,d=z.ded||z.ret||0,n=z.net||Math.max(0,g-d);rn+=n;rows.push([z.ym,z.kind==='bonus'?'Bonus':'Payslip',g.toFixed(2),z.kind==='bonus'?'':(z.out||0).toFixed(2),z.kind==='bonus'?'':(z.diff||0).toFixed(2),d.toFixed(2),n.toFixed(2),rn.toFixed(2)]);}
+  save('Earnings-'+y+'.csv',rows,'er-msg');});
+$('bn-in').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const msg=$('er-msg');msg.textContent='Reading '+f.name+'…';
+  const isPdf=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name||'');let p={};
+  try{if(isPdf){const doc=await pdfOpen(f);const t=await pdfText(doc);p=parseSlip(t);p.ym=payDateYm(t)||p.ym||findYm(t);if(!p.total){const U=t.replace(/\s+/g,' ');const m=U.match(/Bonus[A-Za-z .]*\s([\d,]+\.\d{2})/i);if(m)p.total=parseFloat(m[1].replace(/,/g,''));}}}catch(err){}
+  const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const blob=isPdf?f:(await shrink(f)).blob;await IDB.put(id,blob);
+  const z={id,kind:'bonus',mime:isPdf?'application/pdf':'image/jpeg',name:String(f.name||'').slice(0,80),ym:p.ym||'',total:p.total||0,ded:p.ded||p.ret||0,net:p.net||0,out:0,diff:0,added:sd(TODAY),u:Date.now()};
+  SLIPS=[...SLIPS,z];persist();render();
+  if(z.total&&z.ym){msg.textContent='Bonus added: $'+f2(z.total)+' in '+MON[+z.ym.slice(5)-1]+' '+z.ym.slice(0,4)+'. If the month is wrong, open it and tap Edit details.';const S=PS();$('py-y').value=String(yOf(ds(z.ym+'-01'),S));renderPay();}
+  else{msg.textContent='Bonus saved. Fill in '+(z.ym?'the amount':z.total?'the month':'the month and amount')+'.';openDoc(z,'ps');setTimeout(()=>$('ov-edit').click(),300);}});
+// tabs
+function showTab(t){document.querySelectorAll('[data-tab]').forEach(el=>{el.hidden=el.dataset.tab!==t;});document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));try{localStorage.setItem('td-tab',t);}catch(e){}scrollTo(0,0);}
+document.querySelector('.nav').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)showTab(b.dataset.t);});
+
+// ---------- tickets ----------
+const IDB=(()=>{let p=null;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('td-files',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));
+  const tx=(m,f)=>open().then(db=>new Promise((res,rej)=>{const t=db.transaction('files',m),q=f(t.objectStore('files'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error);}));
+  return{get:k=>tx('readonly',s=>s.get(k)),put:(k,v)=>tx('readwrite',s=>s.put(v,k)),del:k=>tx('readwrite',s=>s.delete(k))};})();
+async function shrink(file){const bmp=await createImageBitmap(file);const k=Math.min(1,1800/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));return{blob,canvas:c};}
+let pdfjs=null;const loadPdf=()=>pdfjs||(pdfjs=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='pdf.min.js';sc.onload=()=>{window.pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';res(window.pdfjsLib);};sc.onerror=()=>{pdfjs=null;rej(new Error('pdf'));};document.head.appendChild(sc);}));
+async function pdfOpen(blob){const L=await loadPdf();return L.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;}
+async function pdfText(doc){let t='';for(let i=1;i<=Math.min(doc.numPages,4);i++){const pg=await doc.getPage(i);const c=await pg.getTextContent();let line='',lastY=null;for(const it of c.items){const y=it.transform?it.transform[5]:0;if(lastY!==null&&Math.abs(y-lastY)>2){t+=line+'\n';line='';}line+=it.str+' ';lastY=y;}t+=line+'\n';}return t;}
+async function pdfCanvas(doc,n,scale){const pg=await doc.getPage(n);const vp=pg.getViewport({scale});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return c;}
+async function addTicket(f){const msg=$('tk-msg');if(!f)return;
+  const isPdf=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name||''),isImg=/^image\//.test(f.type);
+  if(!isPdf&&!isImg){msg.textContent='Choose a PDF, a photo or a screenshot.';return;}
+  const id='k'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);let blob=f;
+  try{msg.textContent='Saving…';if(isImg)blob=(await shrink(f)).blob;
+    await IDB.put(id,blob);
+    const nm=String(f.name||'').replace(/\.[a-z0-9]+$/i,'').slice(0,80);
+    DOCS=[...DOCS,{id,mime:isPdf?'application/pdf':'image/jpeg',name:/^(image|img_|photo)/i.test(nm)?'':nm,added:sd(TODAY),u:Date.now()}];persist();renderDocs();
+    msg.textContent='Saved under Flight tickets.';
+  }catch(err){msg.textContent='Could not save that file. Try again.';}}
+$('tk-in').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';addTicket(f);});
+$('tk-cam').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';addTicket(f);});
+const docTy=d=>ty(ds(d.d||d.added));
+function renderDocs(){const sel=$('tk-f'),list=$('tk-list');
+  if(!DOCS.length){sel.hidden=true;$('tk-f').previousElementSibling.hidden=true;list.innerHTML='<p class="note">No tickets yet. Use Take a photo or Upload in Log a travel day.</p>';return;}
+  sel.hidden=false;sel.previousElementSibling.hidden=false;
+  const ys=[...new Set(DOCS.map(docTy))].sort((a,b)=>b-a),cur=sel.value;
+  sel.innerHTML='<option value="">Choose a tax year</option>'+ys.map(y=>'<option value="'+y+'">'+y+'/'+String((y+1)%100).padStart(2,'0')+' · '+DOCS.filter(d=>docTy(d)===y).length+' ticket(s)</option>').join('');
+  sel.value=ys.map(String).includes(cur)?cur:'';
+  const L=sel.value?DOCS.filter(d=>String(docTy(d))===sel.value).sort((a,b)=>(b.d||b.added)<(a.d||a.added)?-1:1):[];
+  list.innerHTML=L.map(d=>'<button type="button" class="tk" data-k="'+esc(d.id)+'">'+(/^image/.test(d.mime)?'<img alt="" data-th="'+esc(d.id)+'">':'<span class="pdf">PDF</span>')+'<span><b>'+esc(d.route||d.country||d.name||'Ticket')+'</b><small>'+esc(d.d?nice(ds(d.d)):'Added '+nice(ds(d.added)))+(d.flt?' · '+esc(d.flt):'')+(d.note?' · '+esc(d.note):'')+'</small></span></button>').join('');
+  list.querySelectorAll('img[data-th]').forEach(async im=>{let b=await IDB.get(im.dataset.th).catch(()=>null);if(!b){const d=DOCS.find(x=>x.id===im.dataset.th);b=d&&await SYNC.fetchDoc(d).catch(()=>null);}if(b)im.src=URL.createObjectURL(b);});}
+$('tk-f').addEventListener('change',renderDocs);
+let ovDoc=null,ovUrl=null;
+let ovKind='tk';
+$('tk-list').addEventListener('click',e=>{const b=e.target.closest('.tk');if(!b)return;const d=DOCS.find(x=>x.id===b.dataset.k);if(d)openDoc(d,'tk');});
+async function openDoc(d,kind){ovDoc=d;ovKind=kind;
+  ovTitle();$('ovf').hidden=true;$('ovp').hidden=true;$('ov-del').dataset.arm='';$('ov-del').textContent='Delete';
+  $('ov-im').innerHTML='<p style="color:#fff">Loading…</p>';$('ov').hidden=false;
+  let bl=await IDB.get(d.id).catch(()=>null);if(!bl)bl=await SYNC.fetchDoc(d).catch(()=>null);
+  if(!bl){$('ov-im').innerHTML='<p style="color:#fff">This file is on another device. Sync with signal to fetch it.</p>';return;}
+  if(ovUrl)URL.revokeObjectURL(ovUrl);ovUrl=URL.createObjectURL(bl);
+  if(/^image/.test(d.mime)){$('ov-im').innerHTML='<img alt="Flight ticket">';$('ov-im').firstChild.src=ovUrl;$('ov-open').hidden=true;}
+  else{$('ov-open').hidden=true;try{const doc=await pdfOpen(bl);$('ov-im').innerHTML='';for(let i=1;i<=Math.min(doc.numPages,6);i++){const c=await pdfCanvas(doc,i,1.6);c.className='pg';c.style.width='100%';$('ov-im').appendChild(c);}}catch(err){$('ov-im').innerHTML='<p style="color:#fff">Could not show this PDF.</p>';}}}
+$('ov-x').addEventListener('click',()=>{$('ov').hidden=true;});
+function ovTitle(){const d=ovDoc;if(ovKind==='ps'){$('ov-t').textContent=(d.kind==='bonus'?'Bonus ':'Payslip ')+(d.ym?MON[+d.ym.slice(5)-1]+' '+d.ym.slice(0,4):d.name||'')+' · $'+f2(d.total||0);return;}$('ov-t').textContent=(d.route||d.country||d.name||'Ticket')+(d.d?' · '+nice(ds(d.d)):'')+(d.flt?' · '+d.flt:'')+(d.note?' · '+d.note:'');}
+$('ov-edit').addEventListener('click',()=>{if(!ovDoc)return;
+  if(ovKind==='ps'){$('ovp-m').value=ovDoc.ym||'';$('ovp-t').value=ovDoc.total||'';$('ovp-o').value=ovDoc.out||'';$('ovp-d').value=ovDoc.diff||'';$('ovp-r').value=ovDoc.ded||ovDoc.ret||'';$('ovp-n').value=ovDoc.net||'';$('ovp-od').hidden=ovDoc.kind==='bonus';$('ovp').hidden=false;return;}$('ovf-r').value=ovDoc.route||ovDoc.name||'';$('ovf-d').value=ovDoc.d||'';$('ovf-n').value=ovDoc.note||'';$('ovf').hidden=false;$('ovf-r').focus();});
+$('ovf-x').addEventListener('click',()=>{$('ovf').hidden=true;});
+$('ovp-x').addEventListener('click',()=>{$('ovp').hidden=true;});
+$('ovp').addEventListener('submit',e=>{e.preventDefault();if(!ovDoc)return;const n=id=>{const v=parseFloat($(id).value);return isFinite(v)?v:0;};
+  const upd={...ovDoc,ym:$('ovp-m').value||'',total:n('ovp-t'),out:n('ovp-o'),diff:n('ovp-d'),ded:n('ovp-r'),net:n('ovp-n')||Math.max(0,n('ovp-t')-n('ovp-r')),u:Date.now()};
+  SLIPS=SLIPS.map(x=>x.id===upd.id?upd:x);ovDoc=upd;persist();ovTitle();$('ovp').hidden=true;render();});
+$('ovf').addEventListener('submit',e=>{e.preventDefault();if(!ovDoc)return;
+  const upd={...ovDoc,route:$('ovf-r').value.trim().slice(0,120),d:$('ovf-d').value||'',note:$('ovf-n').value.trim().slice(0,120),country:'',flt:ovDoc.flt||'',u:Date.now()};
+  DOCS=DOCS.map(x=>x.id===upd.id?upd:x);ovDoc=upd;persist();ovTitle();$('ovf').hidden=true;
+  const ys=String(docTy(upd));renderDocs();if($('tk-f').value!==ys){$('tk-f').value=ys;renderDocs();}});
+
+$('ov-del').addEventListener('click',async()=>{const b=$('ov-del');if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Tap again to delete';return;}
+  TOMB[ovDoc.id]=Date.now();if(ovKind==='ps')SLIPS=SLIPS.filter(x=>x.id!==ovDoc.id);else DOCS=DOCS.filter(x=>x.id!==ovDoc.id);await IDB.del(ovDoc.id).catch(()=>{});persist();$('ov').hidden=true;render();renderDocs();});
+
+// ---------- PIN lock ----------
+const LOCK=(()=>{const el=$('lock'),dots=[...$('lk-d').children],t=$('lk-t');let buf='',mode='unlock',first='',fails=0,until=0,away=0;
+  const get=()=>{try{return JSON.parse(localStorage.getItem('td-pin')||'null')}catch(e){return null}};
+  const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))),ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  async function hash(pin,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);return b64(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:150000},k,256));}
+  function draw(){dots.forEach((d,i)=>d.classList.toggle('f',i<buf.length));}
+  function shake(){$('lk-d').classList.remove('shake');void $('lk-d').offsetWidth;$('lk-d').classList.add('shake');}
+  function open(){el.hidden=false;$('lk-rs').hidden=true;$('lk-p').hidden=false;$('lk-forgot').hidden=!get();buf='';draw();
+    if(!get()){mode='set1';t.textContent='Choose a 4-digit PIN for this app';}else{mode='unlock';t.textContent='Enter your PIN';}}
+  function done(){el.hidden=true;try{sessionStorage.setItem('td-unl','1');}catch(e){}}
+  function lock(){try{sessionStorage.removeItem('td-unl');}catch(e){}open();}
+  async function full(){const p=buf;buf='';
+    if(mode==='set1'){first=p;mode='set2';t.textContent='Enter the same PIN again';draw();return;}
+    if(mode==='set2'){if(p!==first){mode='set1';t.textContent='The PINs didn’t match. Choose a 4-digit PIN';shake();draw();return;}
+      const salt=crypto.getRandomValues(new Uint8Array(16));try{localStorage.setItem('td-pin',JSON.stringify({s:b64(salt),h:await hash(p,salt)}));}catch(e){}draw();done();return;}
+    if(Date.now()<until){t.textContent='Too many tries. Wait '+Math.ceil((until-Date.now())/1000)+' seconds';draw();return;}
+    const P=get();if(P&&await hash(p,ub(P.s))===P.h){fails=0;draw();done();return;}
+    fails++;if(fails>=5){until=Date.now()+30000*Math.pow(2,Math.min(fails-5,4));t.textContent='Too many tries. Wait '+Math.round((until-Date.now())/1000)+' seconds';}else t.textContent='Wrong PIN, try again';shake();draw();}
+  function key(k){if(el.hidden||!$('lk-rs').hidden)return;if(k==='b'){buf=buf.slice(0,-1);draw();return;}if(k==='x'){buf='';draw();return;}if(/^\d$/.test(k)&&buf.length<4){buf+=k;draw();if(buf.length===4)setTimeout(full,120);}}
+  $('lk-p').addEventListener('click',e=>{const b=e.target.closest('button');if(b)key(b.dataset.k||b.textContent);});
+  document.addEventListener('keydown',e=>{if(el.hidden)return;if(/^\d$/.test(e.key))key(e.key);else if(e.key==='Backspace')key('b');});
+  $('lk-forgot').addEventListener('click',()=>{$('lk-p').hidden=true;$('lk-forgot').hidden=true;$('lk-rs').hidden=false;t.textContent='Forgot your PIN?';});
+  $('lk-rsx').addEventListener('click',open);
+  $('lk-rsb').addEventListener('click',async()=>{if($('lk-rsi').value.trim().toUpperCase()!=='RESET')return;
+    try{for(const k of Object.keys(localStorage))if(k.startsWith('td-'))localStorage.removeItem(k);sessionStorage.clear();}catch(e){}
+    try{indexedDB.deleteDatabase('td-files');}catch(e){}location.reload();});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')away=Date.now();else if(away&&Date.now()-away>60000&&get())lock();});
+  window.addEventListener('pagehide',()=>{away=Date.now();});
+  let ok=false;try{ok=sessionStorage.getItem('td-unl')==='1'&&!!get();}catch(e){}if(!ok)open();else el.hidden=true;
+  return{lock,change:()=>{try{sessionStorage.removeItem('td-unl');}catch(e){}el.hidden=false;$('lk-rs').hidden=true;$('lk-p').hidden=false;$('lk-forgot').hidden=true;mode='set1';buf='';draw();t.textContent='Choose a new 4-digit PIN';}};})();
+$('pin-lock').addEventListener('click',()=>LOCK.lock());
+$('pin-ch').addEventListener('click',()=>LOCK.change());
+
+// ---------- local storage + sync ----------
+function persist(){try{localStorage.setItem('td-moves',JSON.stringify(moves));localStorage.setItem('td-tomb',JSON.stringify(TOMB));localStorage.setItem('td-places',JSON.stringify({list:extra,u:PLU}));localStorage.setItem('td-docs',JSON.stringify(DOCS));localStorage.setItem('td-slips',JSON.stringify(SLIPS));localStorage.setItem('td-pay',JSON.stringify(PAY));}catch(e){}SYNC.changed();}
+function loadLocal(){try{moves=JSON.parse(localStorage.getItem('td-moves')||'[]');TOMB=JSON.parse(localStorage.getItem('td-tomb')||'{}');const p=JSON.parse(localStorage.getItem('td-places')||'{}');extra=p.list||[];PLU=p.u||0;DOCS=JSON.parse(localStorage.getItem('td-docs')||'[]');SLIPS=JSON.parse(localStorage.getItem('td-slips')||'[]');PAY=JSON.parse(localStorage.getItem('td-pay')||'null')||{x:{},s:{},open:{},u:0};}catch(e){moves=[];}}
+function mergeState(L,R){
+  const tomb={...L.tomb};for(const[k,v]of Object.entries(R.tomb||{}))if(!(tomb[k]>=v))tomb[k]=v;
+  const m=new Map();for(const o of[...(L.moves||[]),...(R.moves||[])]){const p=m.get(o.id);if(!p||(o.u||0)>(p.u||0))m.set(o.id,o);}
+  const mv=[...m.values()].filter(o=>!(tomb[o.id]>=(o.u||0)));
+  const dm=new Map();for(const o of[...(L.docs||[]),...(R.docs||[])]){const p=dm.get(o.id);if(!p||(o.u||0)>(p.u||0))dm.set(o.id,o);}
+  const dv=[...dm.values()].filter(o=>!(tomb[o.id]>=(o.u||0)));
+  const sm=new Map();for(const o of[...(L.slips||[]),...(R.slips||[])]){const p=sm.get(o.id);if(!p||(o.u||0)>(p.u||0))sm.set(o.id,o);}
+  const sv=[...sm.values()].filter(o=>!(tomb[o.id]>=(o.u||0)));
+  const pay=((R.pay||{}).u||0)>((L.pay||{}).u||0)?R.pay:(L.pay||{x:{},s:{},open:{},u:0});
+  const pl=(R.placesU||0)>(L.placesU||0)?{list:R.places||[],u:R.placesU}:{list:L.places||[],u:L.placesU||0};
+  return{moves:mv,docs:dv,slips:sv,pay,tomb,places:pl.list,placesU:pl.u};}
+const sig=S=>JSON.stringify([S.moves.map(o=>o.id+':'+(o.u||0)).sort(),(S.docs||[]).map(o=>o.id+':'+(o.u||0)).sort(),(S.slips||[]).map(o=>o.id+':'+(o.u||0)).sort(),(S.pay||{}).u||0,S.tomb,S.placesU||0]);
+const st_=()=>({moves,docs:DOCS,slips:SLIPS,pay:PAY,tomb:TOMB,places:extra,placesU:PLU});
+function applyState(S){moves=S.moves;DOCS=S.docs||[];SLIPS=S.slips||[];PAY=S.pay||{x:{},s:{},open:{},u:0};TOMB=S.tomb;extra=S.places;PLU=S.placesU||0;try{localStorage.setItem('td-moves',JSON.stringify(moves));localStorage.setItem('td-tomb',JSON.stringify(TOMB));localStorage.setItem('td-places',JSON.stringify({list:extra,u:PLU}));localStorage.setItem('td-docs',JSON.stringify(DOCS));localStorage.setItem('td-slips',JSON.stringify(SLIPS));localStorage.setItem('td-pay',JSON.stringify(PAY));}catch(e){}render();}
+const SYNC=(()=>{const FILE='travel-dates.json';let timer=null,busy=false,again=false,lastErr='';
+  const cfg=()=>{try{return JSON.parse(localStorage.getItem('td-sync')||'null')}catch(e){return null}};
+  const b64e=str=>{const b=new TextEncoder().encode(str);let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s);};
+  const b64d=b=>{const bin=atob(b.replace(/\s/g,''));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new TextDecoder().decode(u);};
+  const api=(c,method,body)=>fetch('https://api.github.com/repos/'+c.repo+'/contents/'+FILE,{method,cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+  function badge(){const c=cfg(),el=$('sync-badge');if(!c){el.textContent='';return;}
+    const dirty=localStorage.getItem('td-dirty')==='1',last=+localStorage.getItem('td-synced')||0;
+    el.textContent=busy?'Syncing…':lastErr?'Sync: '+lastErr:dirty?'Changes waiting to sync':last?'Synced '+new Date(last).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';}
+  async function run(){const c=cfg();if(!c)return '';if(busy){again=true;return '';}if(!navigator.onLine){lastErr='no connection';badge();return lastErr;}
+    busy=true;lastErr='';badge();
+    try{await pushDocs(c);for(let k=0;k<3;k++){
+      const r=await api(c,'GET');let sha=null,R=null;
+      if(r.status===401)throw new Error('the access key was refused');
+      if(r.status===403)throw new Error('the access key has no access to that repository');
+      if(r.ok){const j=await r.json();sha=j.sha;let t;if(j.content&&j.encoding==='base64')t=b64d(j.content);else{const br=await fetch('https://api.github.com/repos/'+c.repo+'/git/blobs/'+j.sha,{cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json'}});t=b64d((await br.json()).content);}R=JSON.parse(t);}
+      else if(r.status!==404)throw new Error('GitHub answered '+r.status);
+      const L=st_(),M=R?mergeState(L,R):L;
+      if(sig(M)!==sig(L))applyState(M);
+      if(!R||sig(M)!==sig({moves:R.moves||[],docs:R.docs||[],slips:R.slips||[],pay:R.pay||{},tomb:R.tomb||{},placesU:R.placesU||0})){
+        const body={message:'Travel dates sync '+new Date().toISOString(),content:b64e(JSON.stringify({app:'travel-dates',version:1,updated:new Date().toISOString(),...M}))};if(sha)body.sha=sha;
+        const w=await api(c,'PUT',body);
+        if(w.status===409||w.status===422)continue;
+        if(w.status===404)throw new Error('the key cannot reach that repository: check its name, and that the key includes it with Contents read and write');
+        if(w.status===403)throw new Error('the key can read but not write: set Contents to Read and write');
+        if(!w.ok)throw new Error('GitHub refused the update ('+w.status+')');}
+      localStorage.setItem('td-dirty','0');localStorage.setItem('td-synced',String(Date.now()));break;}
+    }catch(e){lastErr=e.message==='Failed to fetch'?'no connection':e.message;}
+    busy=false;badge();if(again){again=false;run();}return lastErr;}
+  const req=(c,path,method,body)=>fetch('https://api.github.com/repos/'+c.repo+'/contents/'+path,{method,cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+  const blobB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(b);});
+  const upMap=()=>{try{return JSON.parse(localStorage.getItem('td-docup')||'{}')}catch(e){return{}}};
+  const upSave=u=>{try{localStorage.setItem('td-docup',JSON.stringify(u));}catch(e){}};
+  async function pushDocs(c){const up=upMap();
+    for(const d of[...DOCS,...SLIPS]){if(up[d.id])continue;const b=await IDB.get(d.id).catch(()=>null);if(!b)continue;
+      const h=await req(c,'docs/'+d.id,'GET');if(h.ok){up[d.id]=1;upSave(up);continue;}
+      const w=await req(c,'docs/'+d.id,'PUT',{message:'Add ticket '+d.id,content:await blobB64(b)});
+      if(!w.ok&&w.status!==422)throw new Error('could not upload a ticket ('+w.status+')');up[d.id]=1;upSave(up);}
+    for(const id of Object.keys(TOMB)){if(!/^[kp]/.test(id)||up[id]===-1)continue;
+      const h=await req(c,'docs/'+id,'GET');if(h.ok){const j=await h.json();await req(c,'docs/'+id,'DELETE',{message:'Remove ticket',sha:j.sha});}
+      up[id]=-1;upSave(up);}}
+  async function fetchDoc(d){const c=cfg();if(!c||!navigator.onLine)return null;
+    const r=await req(c,'docs/'+d.id,'GET');if(!r.ok)return null;const j=await r.json();let b=j.content;
+    if(!b){const br=await fetch('https://api.github.com/repos/'+c.repo+'/git/blobs/'+j.sha,{cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json'}});b=(await br.json()).content;}
+    const bin=atob(b.replace(/\s/g,'')),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    const bl=new Blob([u],{type:d.mime||'image/jpeg'});await IDB.put(d.id,bl).catch(()=>{});const up=upMap();up[d.id]=1;upSave(up);return bl;}
+  function changed(){try{localStorage.setItem('td-dirty','1');}catch(e){}badge();clearTimeout(timer);if(cfg())timer=setTimeout(run,2500);}
+  window.addEventListener('online',()=>run());
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')run();});
+  return{run,changed,badge,cfg,fetchDoc};})();
+function renderSync(){const c=SYNC.cfg();$('sy-repo').value=c?c.repo:($('sy-repo').value||'ChristoB12387/travel-data');$('sy-token').value='';$('sy-token').placeholder=c?'saved on this device (enter a new one to replace it)':'github_pat_…';$('sy-now').hidden=$('sy-off').hidden=!c;}
+$('sy-save').addEventListener('click',async()=>{const m=$('sy-msg'),repo=$('sy-repo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,''),tok=$('sy-token').value.trim(),old=SYNC.cfg();
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){m.textContent='Enter the repository as owner/name, e.g. ChristoB12387/travel-data.';return;}
+  const token=tok||(old&&old.token);if(!token){m.textContent='Paste the access key.';return;}
+  try{localStorage.setItem('td-sync',JSON.stringify({repo,token}));}catch(e){}renderSync();m.textContent='Syncing…';
+  const e=await SYNC.run();m.textContent=e?'Could not sync: '+e+'.':'Synced. '+moves.length+' trips on this device.';});
+$('sy-now').addEventListener('click',async()=>{$('sy-msg').textContent='Syncing…';const e=await SYNC.run();$('sy-msg').textContent=e?'Could not sync: '+e+'.':'Synced.';});
+let offArm=0;$('sy-off').addEventListener('click',()=>{if(Date.now()-offArm>4000){offArm=Date.now();$('sy-msg').textContent='Tap Disconnect again to stop syncing and forget the key. Your trips stay on this phone.';return;}
+  try{localStorage.removeItem('td-sync');}catch(e){}renderSync();SYNC.badge();$('sy-msg').textContent='Disconnected.';});
+$('imp').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
+  try{const j=JSON.parse(await f.text());if(!Array.isArray(j.moves))throw 0;
+    const clean=j.moves.filter(o=>o&&typeof o.d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(o.d)&&typeof o.to==='string'&&o.id).map(o=>({id:String(o.id),d:o.d,to:norm(o.to),seq:+o.seq||0,note:String(o.note||''),u:+o.u||Date.now()}));
+    const before=moves.length,M=mergeState(st_(),{moves:clean,docs:Array.isArray(j.docs)?j.docs.filter(o=>o&&typeof o.id==='string'&&/^k[\w-]+$/.test(o.id)):[],slips:Array.isArray(j.slips)?j.slips.filter(o=>o&&typeof o.id==='string'&&/^p[\w-]+$/.test(o.id)):[],pay:(j.pay&&typeof j.pay==='object')?j.pay:undefined,tomb:j.tomb||{},places:j.places||[],placesU:+j.placesU||0});
+    applyState(M);persist();$('imp-msg').textContent='Imported. '+moves.length+' trips now ('+(moves.length-before)+' new).';
+  }catch(err){$('imp-msg').textContent='That file is not a Travel Dates file.';}
+  e.target.value='';});
+$('bak').addEventListener('click',()=>fileOut('Travel-dates-backup-'+sd(TODAY)+'.json',JSON.stringify({app:'travel-dates',version:1,...st_()}),'application/json','imp-msg'));
+loadLocal();renderSync();
+try{showTab(localStorage.getItem('td-tab')==='pay'?'pay':'travel');}catch(e){showTab('travel');}
+renderDocs();if(moves.length)render();else{$('where').textContent='No trips on this phone yet. Import your Travel Dates file at the bottom of the page, or sync with your private repository.';}
+SYNC.badge();SYNC.run();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+
+}
+</script>
+</body></html>
