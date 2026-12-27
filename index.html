@@ -579,9 +579,9 @@ function payYear(y){const S=P.S,rows=[],a0=pyS(y,S);let bal=-(parseFloat((PAY.op
     const a=Math.round(Date.UTC(yr,mo,1)/DAY),b=Math.round(Date.UTC(yr,mo+1,1)/DAY)-1;let q=0,an=0,ex=0;
     let xp=0;for(let d=Math.max(a,M.base);d<=Math.min(b,M.H);d++){const i=d-M.base;if(!P.paid[i])continue;if(M.c[i]==='ANGOLA')an++;else q++;if(P.ext[i])ex++;if(P.ext[i]===2)xp++;}
     const ym=ymOf(yr,mo),slip=SLIPS.find(z=>z.ym===ym&&z.kind!=='bonus'),fut=a>TODAY;
-    const pd=slip&&slip.total&&S.rate>0?Math.round(((slip.total-(slip.out||0)-(slip.diff||0)-(slip.extp||0))/S.rate)*100)/100:S.per;
+    const pd=slip&&slip.total&&S.rate>0?Math.round(((slip.total-(slip.out||0)-(slip.diff||0)-(slip.extp||0))/S.rate)*100)/100:((PAY.nosal||{})[ym]?0:S.per);
     const cnt=q+an-xp;bal+=pd-cnt;
-    rows.push({ym,label:MON[mo]+' '+yr,a,b,q,an,ex,xp,cnt,pd,bal,slip,fut,cur:a<=TODAY&&b>=TODAY,due:an*S.out,got:slip?(slip.out||0)+(slip.diff||0):null});}
+    rows.push({ym,label:MON[mo]+' '+yr,a,b,q,an,ex,xp,cnt,pd,bal,slip,ns:!slip&&!!(PAY.nosal||{})[ym],fut,cur:a<=TODAY&&b>=TODAY,due:an*S.out,got:slip?(slip.out||0)+(slip.diff||0):null});}
   return{rows,open};}
 function renderPay(){if(!P)return;const S=P.S,sel=$('py-y'),y0=yOf(M.base,S),y1=yOf(M.H,S),cur=sel.value?+sel.value:yOf(TODAY,S);
   sel.innerHTML='';for(let y=y1;y>=y0;y--){const e=new Date(pyE(y,S)*DAY);sel.insertAdjacentHTML('beforeend','<option value="'+y+'">'+MON[S.start-1]+' '+y+' – '+MON[e.getUTCMonth()]+' '+e.getUTCFullYear()+'</option>');}
@@ -600,12 +600,12 @@ function renderPay(){if(!P)return;const S=P.S,sel=$('py-y'),y0=yOf(M.base,S),y1=
    '<div class="pc"><div class="num">'+ex+'</div><small>Extension days<br>'+(sum(R,r=>r.ex-r.xp))+' towards 183 · '+sum(R,r=>r.xp)+' paid out ($'+f2(sum(R,r=>r.xp)*S.rate)+')</small></div>'+
    '<div class="pc"><div class="num">'+sum(R,r=>r.an)+'</div><small>Angola pay days this year<br>outstation $'+f2(sum(R,r=>r.due))+'</small></div>'+
    (withSlip.length?'<div class="pc"><div class="num '+(Math.abs(outShort)<0.01?'':outShort>0?'ok':'bad')+'">$'+f2(Math.abs(outShort))+'</div><small>Outstation '+(Math.abs(outShort)<0.01?'all paid':outShort>0?'still owed to you':'overpaid')+'<br>checked against '+withSlip.length+' payslip'+(withSlip.length>1?'s':'')+'</small></div>':'<div class="pc"><div class="num">–</div><small>Outstation not checked yet<br>upload payslips below</small></div>')+
-   '<div class="pc"><div class="num">'+withSlip.length+'/12</div><small>Payslips uploaded<br>for this pay year</small></div>';
+   '<div class="pc"><div class="num">'+withSlip.length+'/'+(12-R.filter(r=>r.ns).length)+'</div><small>Payslips uploaded<br>for this pay year</small></div>';
   if(!(S.rate>0&&S.per>0)){$('py-note').innerHTML='<b class="bad">Enter your day rate, days paid per month and outstation rate in Pay settings at the bottom of this page.</b>';}else
   $('py-note').textContent=(Y.open?'Includes '+fd(Math.abs(Y.open))+' days carried in '+(Y.open<0?'owed to you':'that you owe')+((PAY.openN||{})[y]?' ('+PAY.openN[y]+')':'')+'. ':'')+'Day rate $'+f2(S.rate)+' · '+fd(S.per)+' days a month · outstation $'+f2(S.out)+' per Angola day.';
   let h='<thead><tr><th>Month</th><th>Qatar</th><th>Angola</th><th>Ext</th><th>Worked</th><th>Paid</th><th>Balance</th><th>Outstation due</th><th>Outstation paid</th></tr></thead><tbody>';
   if(Y.open)h+='<tr><td>Carried in</td><td></td><td></td><td></td><td></td><td></td><td class="'+(Y.open<0?'neg':'pos')+'">'+(Y.open>0?'+':'')+fd(Y.open)+'</td><td></td><td></td></tr>';
-  for(const r of R)h+='<tr class="'+(r.fut?'fut':'')+'"><td>'+esc(r.label)+(r.cur?' *':'')+'</td><td>'+(r.q||'')+'</td><td>'+(r.an||'')+'</td><td>'+(r.ex?r.ex+(r.xp?(r.xp===r.ex?' paid':' ('+r.xp+' paid)'):''):'')+'</td><td>'+fd(r.cnt)+'</td><td>'+fd(r.pd)+(r.slip?' ✓':'')+'</td><td class="'+(r.bal<0?'neg':r.bal>0?'pos':'')+'">'+(r.bal>0?'+':'')+fd(r.bal)+'</td><td>'+(r.due?'$'+f2(r.due):'')+'</td><td>'+(r.got===null?'':'$'+f2(r.got)+(r.slip.diff?' <small>(incl. $'+f2(r.slip.diff)+' late)</small>':''))+'</td></tr>';
+  for(const r of R)h+='<tr class="'+(r.fut?'fut':'')+'"><td>'+esc(r.label)+(r.cur?' *':'')+'</td><td>'+(r.q||'')+'</td><td>'+(r.an||'')+'</td><td>'+(r.ex?r.ex+(r.xp?(r.xp===r.ex?' paid':' ('+r.xp+' paid)'):''):'')+'</td><td>'+fd(r.cnt)+'</td><td>'+(r.ns?'no salary':fd(r.pd))+(r.slip?' ✓':'')+'</td><td class="'+(r.bal<0?'neg':r.bal>0?'pos':'')+'">'+(r.bal>0?'+':'')+fd(r.bal)+'</td><td>'+(r.due?'$'+f2(r.due):'')+'</td><td>'+(r.got===null?'':'$'+f2(r.got)+(r.slip.diff?' <small>(incl. $'+f2(r.slip.diff)+' late)</small>':''))+'</td></tr>';
   $('py-t').innerHTML=h+'</tbody>';
   const a0=pyS(y,S),e0=pyE(y,S),st=P.runs.filter(q=>q.e>=a0&&q.s<=e0);
   $('py-s').innerHTML='<thead><tr><th>From</th><th>To</th><th>Qatar</th><th>Angola</th><th>Days</th><th>Extension</th><th>Extension days are</th></tr></thead><tbody>'+(st.length?st.map(q=>{let qa=0,an=0,ex=0,m=0;for(let d=q.s;d<=q.e;d++){const i=d-M.base;if(M.c[i]==='ANGOLA')an++;else qa++;if(P.ext[i]){ex++;m=P.ext[i];}}
