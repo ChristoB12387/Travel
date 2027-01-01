@@ -86,6 +86,11 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .cal i{display:block;aspect-ratio:1;border-radius:3px;background:var(--line);position:relative}
 .cal i.t{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 2px,transparent 2px 5px)}
 .cal i.p{opacity:.45}.cal i.td{outline:2px solid var(--ink);outline-offset:1px}
+.cal i[data-n]{cursor:pointer}.cal i.pk{opacity:1;outline:3px solid #d2ad55;outline-offset:1px;z-index:1}
+.dayinfo{scroll-margin-bottom:84px}
+.dayp{border:1px solid var(--line);border-radius:12px;padding:14px;color:var(--ink);font-size:15px}
+.dayp .dl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}.dayp .dl label{margin:0}.dayp .dl input{width:84px}.dayp .dt{font-weight:600;margin-bottom:6px}
+.chips2{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.chips2 button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 12px;border-radius:20px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}.chips2 button.on{border:2px solid var(--ink);font-weight:700}.chips2 i{width:12px;height:12px;border-radius:3px}
 .cal i.x{background:transparent}
 .cal i[data-n]{display:grid;place-items:center;font:800 8px/1 system-ui,sans-serif;color:#ffd84d;letter-spacing:-.5px;overflow:hidden}
 .cal i.up{color:rgba(255,255,255,.75);text-decoration:line-through}
@@ -210,7 +215,7 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 
 <section data-tab="travel" class="band"><div class="wrap">
   <h2>Year calendar</h2>
-  <p class="sub">Each square is one day. Striped squares are travel days in SA. Faded squares are planned trips. Grey squares are not planned yet. The blocks next to each month count your days in each country, planned days included. Tap a day to see it or to plan a trip.</p>
+  <p class="sub">Each square is one day. Striped squares are travel days in SA. Faded squares are planned trips. Grey squares are not planned yet. The blocks next to each month count your days in each country, planned days included. Tap a day to change where you are or whether it is paid.</p>
   <div class="yrs" id="yrs"></div>
   <div class="acts" style="margin:0 0 12px"><button class="btn" type="button" id="dl-cal">Download calendar CSV</button><span class="msg" id="dl-msg" role="status" style="margin:0;color:var(--mut)"></span></div>
   <div class="scroll"><div class="cal" id="cal" style="min-width:680px"></div></div>
@@ -374,7 +379,7 @@ function build(){
   const n=H-base+1, c=new Array(n), tr=new Uint8Array(n);
   st.forEach((x,i)=>{for(let d=Math.max(x.s,base);d<=x.e;d++){c[d-base]=x.c;
     if(x.c==='RSA'&&((d===x.s&&i>0)||(d===x.e&&i<st.length-1&&st[i+1].c)))tr[d-base]=1;}});
-  return {st:st.filter(x=>x.c),base,H,E,c,tr};
+  return {all:st,st:st.filter(x=>x.c),base,H,E,c,tr};
 }
 const at=d=>(d<M.base||d>M.E)?null:{c:M.c[d-M.base],t:M.tr[d-M.base]};
 function count(a,b){let O=0,T=0,R=0;for(let d=Math.max(a,M.base);d<=Math.min(b,M.H);d++){const x=M.c[d-M.base];if(!x)continue;if(x!=='RSA')O++;else if(M.tr[d-M.base])T++;else R++;}return{O,T,R,SA:T+R};}
@@ -444,9 +449,9 @@ function renderCal(){
     h+='<span class="m">'+MON[mo]+'</span><span class="ms'+(m0>TODAY?' p':'')+'">'+Object.entries(mc).sort((a,b)=>b[1]-a[1]).map(([c,v])=>'<b style="background:'+col(c)+'" title="'+esc(c)+': '+v+' days in '+MON[mo]+'">'+esc(cc(c))+' '+v+'</b>').join('')+'</span>';
     for(let d=1;d<=31;d++){if(d>dim){h+='<i class="x"></i>';continue;}
       const n=Math.round(Date.UTC(yr,mo,d)/DAY),x=at(n);
-      if(!x||!x.c){h+=n>TODAY?'<i class="np" data-n="'+n+'" title="'+esc(nice(n))+' · not planned yet"></i>':'<i></i>';continue;}
+      if(!x||!x.c){h+=n>TODAY?'<i class="np'+(n===dayN?' pk':'')+'" data-n="'+n+'" title="'+esc(nice(n))+' · not planned yet"></i>':'<i></i>';continue;}
       per[x.c]=(per[x.c]||0)+1;const pi=P?P.day(n):null,sym=pi&&(pi.paid||pi.work)?(x.c==='ANGOLA'?'$$':'$'):'';
-      h+='<i data-n="'+n+'" class="'+(x.t?'t ':'')+(n>TODAY?'p ':'')+(n===TODAY?'td ':'')+(sym&&!pi.paid?'up':'')+'" style="background-color:'+col(x.c)+'" title="'+esc(nice(n)+' · '+x.c+(x.t?' (travel day)':'')+(sym?(pi.paid?' · paid':' · not paid'):''))+'">'+sym+'</i>';}}
+      h+='<i data-n="'+n+'" class="'+(x.t?'t ':'')+(n>TODAY?'p ':'')+(n===TODAY?'td ':'')+(n===dayN?'pk ':'')+(sym&&!pi.paid?'up':'')+'" style="background-color:'+col(x.c)+'" title="'+esc(nice(n)+' · '+x.c+(x.t?' (travel day)':'')+(sym?(pi.paid?' · paid':' · not paid'):''))+'">'+sym+'</i>';}}
   $('cal').innerHTML=h;
   $('dl-cal').textContent='Download '+selYear+'/'+String((selYear+1)%100).padStart(2,'0')+' calendar CSV';$('dl-msg').textContent='';
   $('legend').innerHTML=Object.entries(per).sort((a,b)=>b[1]-a[1]).map(([c,v])=>'<span><i style="background:'+col(c)+'"></i>'+esc(c)+' '+v+'</span>').join('')+'<span><i style="background:'+col('RSA')+';background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 2px,transparent 2px 5px)"></i>Travel day</span><span><b style="color:#b08a2e">$</b> paid Qatar day</span><span><b style="color:#b08a2e">$$</b> paid Angola day</span><span><s style="color:var(--mut)">$</s> not paid</span>';
@@ -517,13 +522,64 @@ $('trips').addEventListener('click',e=>{const b=e.target.closest('.trip');if(!b)
 $('tf').addEventListener('change',()=>{if(M)renderTrips();});
 $('yrs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;selYear=+b.dataset.y;renderCal();});
 let dayN=null;
-function dayInfo(){const n=dayN;if(n===null)return;const x=at(n);if(!x||!x.c){$('dayinfo').innerHTML=esc(nice(n))+': not planned yet. <button type="button" class="btn ghost sm" data-plan="'+sd(n)+'">Log a trip on this day</button>';return;}const pi=P.day(n),k=sd(n),ov=PAY.x&&k in PAY.x;
-  $('dayinfo').innerHTML=esc(nice(n)+': '+x.c+(x.c==='RSA'?(x.t?' · travel day (counts as a day in SA)':' · tax day in SA'):' · full day out')+(n>TODAY?' · planned':''))+
-   '<br><b>'+(pi.paid?'Pay day'+(x.c==='ANGOLA'?' + outstation':''):'Not a pay day')+'</b>'+(ov?' (set by you)':(pi.why?' ('+esc(pi.why)+')':''))+
-   '<div class="dayact"><button class="btn sm" type="button" data-pay="'+(pi.paid?0:1)+'">'+(pi.paid?'Mark as not paid':'Mark as paid')+'</button>'+(ov?'<button class="btn ghost sm" type="button" data-pay="r">Back to automatic</button>':'')+'</div>';}
-$('cal').addEventListener('click',e=>{const i=e.target.closest('i[data-n]');if(!i)return;dayN=+i.dataset.n;dayInfo();});
-$('dayinfo').addEventListener('click',e=>{const g=e.target.closest('button[data-plan]');if(g){resetForm();$('f-d').value=g.dataset.plan;landShow();hint();$('f-title').scrollIntoView({behavior:'smooth',block:'start'});return;}const b=e.target.closest('button[data-pay]');if(!b||dayN===null)return;const k=sd(dayN),x={...(PAY.x||{})};
-  if(b.dataset.pay==='r')delete x[k];else x[k]=+b.dataset.pay;PAY={...PAY,x,u:Date.now()};persist();const keep=dayN;render();dayN=keep;dayInfo();});
+let dayTo=null,dayLen=1,dayUndo=null,dayMsg='',dayMore=false;
+const PLACES=()=>{const f={};for(const m of moves)if(m.to)f[m.to]=(f[m.to]||0)+(m.d>sd(TODAY-1100)?3:1);for(const c of extra)if(!(c in f))f[c]=99;return Object.entries(f).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);};
+function dayInfo(){const n=dayN;if(n===null)return;const x=at(n),c=x&&x.c?x.c:'',k=sd(n),ov=PAY.x&&k in PAY.x,pi=c?P.day(n):null,sel=dayTo===null?c:dayTo;
+  const all=PLACES(),L=dayMore?all:all.slice(0,5);if(sel&&!L.includes(sel))L.push(sel);
+  const end=n+dayLen-1;
+  $('dayinfo').innerHTML='<div class="dayp"><b>'+esc(nice(n))+'</b>: '+(c?esc(c+(c==='RSA'?(x.t?' · travel day (counts as a day in SA)':' · tax day in SA'):' · full day out')+(n>TODAY?' · planned':'')):'not planned yet')+
+    (pi?'<br><b>'+(pi.paid?'Pay day'+(c==='ANGOLA'?' + outstation':''):'Not a pay day')+'</b>'+(ov?' (set by you)':(pi.why?' ('+esc(pi.why)+')':'')):'')+
+    '<div class="dl"><label for="dy-n">Number of days from here</label><input id="dy-n" type="number" inputmode="numeric" min="1" max="366" step="1" value="'+dayLen+'"><span id="dy-e">'+(dayLen>1?'to '+esc(nice(end)):'')+'</span></div>'+
+    '<div class="dt">Where are you?</div><div class="chips2">'+L.map(v=>'<button type="button" data-to="'+esc(v)+'" class="'+(v===sel?'on':'')+'"><i style="background:'+col(v)+'"></i>'+esc(v)+'</button>').join('')+
+      (dayMore?'<button type="button" data-other="1">+ Other place</button>':'<button type="button" data-more="1">More places</button>')+(n>TODAY?'<button type="button" data-to="" class="'+(sel===''&&(c||dayTo==='')?'on':'')+'">Clear (not planned)</button>':'')+'</div>'+
+    '<div class="dayact"><button class="btn sm" type="button" data-set="1">Save place</button>'+
+    (pi?'<button class="btn ghost sm" type="button" data-pay="'+(pi.paid?0:1)+'">'+(pi.paid?'Mark as not paid':'Mark as paid')+'</button>'+(ov?'<button class="btn ghost sm" type="button" data-pay="r">Back to automatic pay</button>':''):'')+
+    (dayUndo?'<button class="btn ghost sm" type="button" data-undo="1">Undo</button>':'')+'</div>'+
+    '<div class="msg" role="status" style="color:var(--mut)">'+esc(dayMsg)+'</div></div>';}
+// Puts one place (or '' = not planned) on days a..b and leaves every other day as it was. The trips are rewritten to match;
+// if the rebuilt calendar is not exactly what was asked for, nothing is changed.
+function paintDays(a,b,to){
+  const old=moves,oldT=TOMB,want=new Map(),H=M.H;for(let d=M.base;d<=H;d++){const x=at(d);want.set(d,d>=a&&d<=b?to:(x&&x.c)||'');}
+  const A=M.all.map(x=>({...x})),L=[];
+  if(M.E<H)A.push({c:'',s:M.E+1,e:H,id:''});
+  for(const x of A){if(x.e<x.s)continue;if(x.e<a||x.s>b){L.push(x);continue;}if(x.s<a)L.push({...x,e:a-1,ch:1});if(x.e>b)L.push({...x,s:b+1,id:x.s<a?'':x.id,ch:1});}
+  let k=L.findIndex(x=>x.s>a);if(k<0)k=L.length;L.splice(k,0,{c:to,s:a,e:b,id:'',ch:1});
+  const G=[];for(const x of L){const p=G[G.length-1];if(p&&p.c===x.c){p.e=x.e;p.id=p.id||x.id;p.ch=1;if(!p.ch0&&x.id&&p.id===x.id)p.ch0=1;}else G.push({...x});}
+  while(G.length&&!G[0].c)G.shift();if(!G.length)return false;
+  const by=new Map(old.map(m=>[m.id,m])),now=Date.now(),use=new Set(),out=[];
+  G.forEach((x,i)=>{if(!x.c)return;const p=G[i-1],q=G[i+1],o=x.id?by.get(x.id):null;
+    const d=x.s-(p&&p.c==='RSA'&&x.c!=='RSA'?1:0),near=x.ch||(p&&p.ch)||(q&&q.ch);
+    let m=o?{...o}:{id:'t'+now.toString(36)+i+Math.random().toString(36).slice(2,6),to:x.c,land:'',note:'',seq:now+i,u:now};
+    if(m.to!==x.c)m.to=x.c;if(m.d!==sd(d)){m.d=sd(d);m.land='';}
+    if(near){const nx=q&&q.c?q.s-(x.c==='RSA'&&q.c!=='RSA'?1:0):0;
+      if(q&&!q.c)m.days=x.e+1-d;else if(nx){if(m.days)m.days=Math.max(1,nx-d);}}
+    use.add(m.id);out.push(m);});
+  for(let i=1;i<out.length;i++)if(out[i].d===out[i-1].d&&!((out[i].seq||0)>(out[i-1].seq||0)))out[i].seq=(out[i-1].seq||0)+1;
+  const T={...oldT};
+  // repeats of the same place outside the edited part are left alone; inside or after it they would come back to life
+  const keep=old.filter(m=>!use.has(m.id)&&ds(m.d)<a-1&&!A.some(x=>x.id===m.id));
+  for(const m of old)if(!use.has(m.id)&&!keep.includes(m))T[m.id]=now;
+  moves=[...keep,...out.map(m=>{const o=by.get(m.id);return o&&JSON.stringify(o)===JSON.stringify(m)?o:{...m,u:Math.max(now,(oldT[m.id]||0)+1)};})];TOMB=T;
+  const was=M;M=build();let ok=!!M;if(ok)for(const[d,c]of want){const x=at(d);if(((x&&x.c)||'')!==c){ok=false;break;}}
+  if(!ok){moves=old;TOMB=oldT;M=was;return false;}
+  return{old};}
+function undoPaint(u){const now=Date.now()+1,was=new Map(u.old.map(m=>[m.id,m])),cur=new Map(moves.map(m=>[m.id,m])),T={...TOMB};
+  for(const m of moves)if(!was.has(m.id))T[m.id]=now;
+  moves=u.old.map(m=>{const c=cur.get(m.id);return c&&JSON.stringify(c)===JSON.stringify(m)?m:{...m,u:now+1};});TOMB=T;}
+$('cal').addEventListener('click',e=>{const i=e.target.closest('i[data-n]');if(!i)return;dayN=+i.dataset.n;dayTo=null;dayLen=1;dayUndo=null;dayMsg='';dayMore=false;renderCal();dayInfo();$('dayinfo').scrollIntoView({behavior:'smooth',block:'nearest'});});
+$('dayinfo').addEventListener('input',e=>{if(e.target.id!=='dy-n')return;const v=Math.round(parseFloat(e.target.value));dayLen=v>=1?Math.min(v,366,M.H-dayN+1):1;$('dy-e').textContent=dayLen>1?'to '+nice(dayN+dayLen-1):'';});
+$('dayinfo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||dayN===null)return;const keep=dayN,again=()=>{render();dayN=keep;dayInfo();};
+  if(b.dataset.more){dayMore=true;dayInfo();return;}
+  if(b.dataset.other){const v=norm(prompt('Name of the place')||'');if(v){dayTo=v;dayInfo();}return;}
+  if(b.dataset.to!==undefined){dayTo=b.dataset.to;dayInfo();return;}
+  if(b.dataset.undo){undoPaint(dayUndo);dayUndo=null;dayTo=null;dayMsg='Undone.';persist();again();return;}
+  if(b.dataset.set){const x=at(dayN),c=dayTo===null?(x&&x.c)||'':dayTo,z=dayN+dayLen-1;
+    if(!c&&dayTo===null){dayMsg='Choose a place first.';dayInfo();return;}
+    const r=paintDays(dayN,z,c);if(!r){dayMsg='That change could not be made here. Nothing was changed.';dayInfo();return;}
+    dayUndo=r;dayMsg='Saved: '+(c||'not planned')+', '+(dayLen>1?nice(dayN)+' to '+nice(z):nice(dayN))+'.';dayTo=null;persist();again();return;}
+  if(b.dataset.pay===undefined)return;const x={...(PAY.x||{})};
+  for(let d=dayN;d<dayN+dayLen;d++){const y=at(d),k=sd(d);if(!y||!y.c)continue;if(b.dataset.pay==='r')delete x[k];else x[k]=+b.dataset.pay;}
+  dayMsg='';PAY={...PAY,x,u:Date.now()};persist();again();});
 $('csv').addEventListener('click',async()=>{if(!M)return;
   const rows=['From,To,Place,Days,Travel days in SA,Full days out'].concat(M.st.map(s=>{const c=count(s.s,s.e);return [sd(s.s),sd(s.e),'"'+s.c.replace(/"/g,'""')+'"',s.e-s.s+1,c.T,c.O].join(',');}));
   try{await navigator.clipboard.writeText(rows.join('\n'));$('csv-msg').textContent='Copied '+M.st.length+' trips. Paste into Excel.';}catch(e){$('csv-msg').textContent='Copy was blocked by the browser.';}});
