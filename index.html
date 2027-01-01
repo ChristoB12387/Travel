@@ -77,9 +77,12 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .yrs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin:8px 0 12px}
 .yrs button{flex:none;font:inherit;font-size:14px;min-height:38px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .yrs button.on{background:var(--cov);color:#fff;border-color:var(--cov)}
-.cal{display:grid;grid-template-columns:44px repeat(31,minmax(0,1fr));gap:2px;font-size:12px}
+.cal{display:grid;grid-template-columns:30px max-content repeat(31,minmax(0,1fr));gap:2px;font-size:12px}
 .cal .dn{font-size:10px;line-height:1;text-align:center;color:var(--mut);font-variant-numeric:tabular-nums;align-self:end;padding-bottom:2px}
 .cal .m{font-weight:600;color:var(--mut);align-self:center}
+.cal .ms{display:flex;gap:2px;align-self:center;padding-right:5px}
+.cal .ms b{font:700 10px/1 system-ui,sans-serif;color:#fff;padding:3px 4px;border-radius:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cal .ms.p{opacity:.6}
 .cal i{display:block;aspect-ratio:1;border-radius:3px;background:var(--line);position:relative}
 .cal i.t{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 2px,transparent 2px 5px)}
 .cal i.p{opacity:.45}.cal i.td{outline:2px solid var(--ink);outline-offset:1px}
@@ -207,10 +210,10 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 
 <section data-tab="travel" class="band"><div class="wrap">
   <h2>Year calendar</h2>
-  <p class="sub">Each square is one day. Striped squares are travel days in SA. Faded squares are planned trips. Grey squares are not planned yet. Tap a day to see it or to plan a trip.</p>
+  <p class="sub">Each square is one day. Striped squares are travel days in SA. Faded squares are planned trips. Grey squares are not planned yet. The blocks next to each month count your days in each country, planned days included. Tap a day to see it or to plan a trip.</p>
   <div class="yrs" id="yrs"></div>
   <div class="acts" style="margin:0 0 12px"><button class="btn" type="button" id="dl-cal">Download calendar CSV</button><span class="msg" id="dl-msg" role="status" style="margin:0;color:var(--mut)"></span></div>
-  <div class="scroll"><div class="cal" id="cal" style="min-width:560px"></div></div>
+  <div class="scroll"><div class="cal" id="cal" style="min-width:680px"></div></div>
   <div class="dayinfo" id="dayinfo"></div>
   <div class="legend" id="legend"></div>
 </div></section>
@@ -430,13 +433,15 @@ function renderYears(){
     h+='<tr'+(y===ty(TODAY)?' class="cur"':'')+'><td>'+y+'/'+String((y+1)%100).padStart(2,'0')+(y===ty(TODAY)?' *':'')+'</td><td><b>'+c.O+'</b></td><td>'+c.T+'</td><td>'+c.R+'</td><td>'+c.SA+'</td><td>'+(c.O+c.SA)+'</td><td class="'+(t.q?'ok':(y===y0?'':'bad'))+'">'+(t.q?'Met':(y===y0?'No earlier records':'Not met'))+'</td><td><button type="button" class="btn ghost sm" data-yr="'+y+'">Download</button></td></tr>';}
   $('years').innerHTML=h+'</tbody>';
   }
+const CC={RSA:'SA',ANGOLA:'ANG',QATAR:'QAT','SOUTH SUDAN':'SSD',FERRY:'FERRY'},cc=c=>CC[c]||(c.length<=4?c:c.slice(0,3));
 function renderCal(){
   const y0=ty(M.base),y1=ty(M.H);if(selYear>y1||selYear<y0)selYear=ty(Math.min(TODAY,M.H));
   let yb='';for(let y=y1;y>=y0;y--)yb+='<button type="button" data-y="'+y+'" class="'+(y===selYear?'on':'')+'">'+y+'/'+String((y+1)%100).padStart(2,'0')+'</button>';
   $('yrs').innerHTML=yb;
-  let h='<span></span>';for(let d=1;d<=31;d++)h+='<span class="dn">'+d+'</span>';const per={};
+  let h='<span></span><span></span>';for(let d=1;d<=31;d++)h+='<span class="dn">'+d+'</span>';const per={};
   for(let k=0;k<12;k++){const mo=(k+2)%12,yr=selYear+(k>=10?1:0),dim=new Date(Date.UTC(yr,mo+1,0)).getUTCDate();
-    h+='<span class="m">'+MON[mo]+'</span>';
+    const m0=Math.round(Date.UTC(yr,mo,1)/DAY),mc={};for(let d=0;d<dim;d++){const x=at(m0+d);if(x&&x.c)mc[x.c]=(mc[x.c]||0)+1;}
+    h+='<span class="m">'+MON[mo]+'</span><span class="ms'+(m0>TODAY?' p':'')+'">'+Object.entries(mc).sort((a,b)=>b[1]-a[1]).map(([c,v])=>'<b style="background:'+col(c)+'" title="'+esc(c)+': '+v+' days in '+MON[mo]+'">'+esc(cc(c))+' '+v+'</b>').join('')+'</span>';
     for(let d=1;d<=31;d++){if(d>dim){h+='<i class="x"></i>';continue;}
       const n=Math.round(Date.UTC(yr,mo,d)/DAY),x=at(n);
       if(!x||!x.c){h+=n>TODAY?'<i class="np" data-n="'+n+'" title="'+esc(nice(n))+' · not planned yet"></i>':'<i></i>';continue;}
