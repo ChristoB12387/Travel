@@ -92,7 +92,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .dayp{border:1px solid var(--line);border-radius:12px;padding:14px;color:var(--ink);font-size:15px}
 .dayp .dl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}.dayp .dl label{margin:0}.dayp .dl input{width:84px}.dayp .dt{font-weight:600;margin-bottom:6px}
 .chips2{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.chips2 button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 12px;border-radius:20px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}.chips2 button.on{border:2px solid var(--ink);font-weight:700}.chips2 i{width:12px;height:12px;border-radius:3px}
-.cal i[data-n].tv{color:#fff;font-size:11px;font-weight:900}.cal i[data-n].t.tv{color:#0b2a18;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.6) 0 2px,rgba(255,255,255,.35) 2px 5px)}
+.cal i[data-n].tv{color:#fff;font-size:11px;font-weight:900}.cal i[data-n].tv.tp{font-size:7px;letter-spacing:-.5px;color:#ffd84d}.cal i[data-n].t.tv{color:#0b2a18;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.6) 0 2px,rgba(255,255,255,.35) 2px 5px)}
 .cal i.x{background:transparent}
 .cal i[data-n]{display:grid;place-items:center;font:800 8px/1 system-ui,sans-serif;color:#ffd84d;letter-spacing:-.5px;overflow:hidden}
 .cal i.up{color:rgba(255,255,255,.75);text-decoration:line-through}
@@ -457,8 +457,8 @@ function renderCal(){
     for(let d=1;d<=31;d++){if(d>dim){h+='<i class="x"></i>';continue;}
       const n=Math.round(Date.UTC(yr,mo,d)/DAY),x=at(n);
       if(!x||!x.c){h+=n>TODAY?'<i class="np'+(n===dayN?' pk':'')+'" data-n="'+n+'" title="'+esc(nice(n))+' · not planned yet"></i>':'<i></i>';continue;}
-      per[x.c]=(per[x.c]||0)+1;const pi=P?P.day(n):null,isTr=isT(n,x,pi),sym=isTr?(pi&&pi.paid?'T$':'T'):pi&&(pi.paid||pi.work)?(x.c==='ANGOLA'?'$$':'$'):'';
-      h+='<i data-n="'+n+'" class="'+(x.t?'t ':'')+(n>TODAY?'p ':'')+(n===TODAY?'td ':'')+(n===dayN?'pk ':'')+(isTr?'tv':sym&&!pi.paid?'up':'')+'" style="background-color:'+col(x.c)+'" title="'+esc(nice(n)+' · '+x.c+(isTr?' (travel day)':'')+(sym&&pi?(pi.paid?' · paid':' · not paid'):''))+'">'+sym+'</i>';}}
+      per[x.c]=(per[x.c]||0)+1;const pi=P?P.day(n):null,isTr=isT(n,x,pi),sym=isTr?(pi&&pi.paid?(x.c==='ANGOLA'?'T$$':'T$'):'T'):pi&&(pi.paid||pi.work)?(x.c==='ANGOLA'?'$$':'$'):'';
+      h+='<i data-n="'+n+'" class="'+(x.t?'t ':'')+(n>TODAY?'p ':'')+(n===TODAY?'td ':'')+(n===dayN?'pk ':'')+(isTr?'tv'+(sym.length>1?' tp':''):sym&&!pi.paid?'up':'')+'" style="background-color:'+col(x.c)+'" title="'+esc(nice(n)+' · '+x.c+(isTr?' (travel day)':'')+(sym&&pi?(pi.paid?' · paid':' · not paid'):''))+'">'+sym+'</i>';}}
   $('cal').innerHTML=h;
   $('dl-cal').textContent='Download '+selYear+'/'+String((selYear+1)%100).padStart(2,'0')+' calendar CSV';$('dl-msg').textContent='';
   $('legend').innerHTML=Object.entries(per).sort((a,b)=>b[1]-a[1]).map(([c,v])=>'<span><i style="background:'+col(c)+'"></i>'+esc(c)+' '+v+'</span>').join('')+'<span><i style="background:'+col('RSA')+';background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 2px,transparent 2px 5px)"></i>Travel day in SA</span><span><b>T</b> travel day</span><span><b style="color:#b08a2e">$</b> paid Qatar day</span><span><b style="color:#b08a2e">$$</b> paid Angola day</span><span><s style="color:var(--mut)">$</s> not paid</span>';
@@ -962,7 +962,7 @@ loadLocal();renderSync();
 try{showTab(localStorage.getItem('td-tab')==='pay'?'pay':'travel');}catch(e){showTab('travel');}
 renderDocs();if(moves.length)render();else{$('where').textContent='No trips on this phone yet. Import your Travel Dates file at the bottom of the page, or sync with your private repository.';}
 SYNC.badge();SYNC.run();
-const VER=29;$('ver').textContent='App version '+VER+'.';
+const VER=30;$('ver').textContent='App version '+VER+'.';
 // Looks for a new version when the app opens or comes back to the screen, and offers it with one tap.
 if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)$('upd').hidden=false;});
