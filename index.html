@@ -380,11 +380,11 @@ function build(){
     const s=ds(m.d)+(prev&&prev.to==='RSA'&&m.to!=='RSA'&&m.to?1:0);
     st.push({c:m.to,s,id:m.id,d:m.d,note:m.note||'',until:m.until}); prev=m; }
   if(!st.length) return null;
-  // H = last day the calendar can show (always includes the next tax year). E = last day with a known or planned place.
+  // H = last day the calendar can show (always five tax years ahead). E = last day with a known or planned place.
   // A last stay abroad with no flight home yet runs for at most one extension limit, so later days stay empty, not worked or paid.
   const lx=st[st.length-1], last=Math.max(TODAY,lx.s), base=st[0].s;
   const E=lx.until?Math.max(last,lx.until-1):lx.c==='RSA'?tyE(ty(last)):Math.min(tyE(ty(last)),Math.max(TODAY,lx.s+(Math.round(parseFloat((PAY.s||{}).ext))||42)-1));
-  const H=Math.max(tyE(ty(E)),tyE(ty(TODAY)+1));
+  const H=Math.max(tyE(ty(E)),tyE(ty(TODAY)+5));
   for(let i=0;i<st.length;i++) st[i].e=i<st.length-1?st[i+1].s-1:E;
   const n=H-base+1, c=new Array(n), tr=new Uint8Array(n);
   st.forEach((x,i)=>{for(let d=Math.max(x.s,base);d<=x.e;d++){c[d-base]=x.c;
@@ -452,7 +452,7 @@ const CC={RSA:'SA',ANGOLA:'ANG',QATAR:'QAT','SOUTH SUDAN':'SSD',FERRY:'FERRY'},c
 function renderCal(){
   const y0=ty(M.base),y1=ty(M.H);if(selYear>y1||selYear<y0)selYear=ty(Math.min(TODAY,M.H));
   let yb='';for(let y=y1;y>=y0;y--)yb+='<button type="button" data-y="'+y+'" class="'+(y===selYear?'on':'')+'">'+y+'/'+String((y+1)%100).padStart(2,'0')+'</button>';
-  $('yrs').innerHTML=yb;
+  $('yrs').innerHTML=yb;{const w=$('yrs'),o=w.querySelector('.on');if(o&&w.clientWidth)w.scrollLeft+=o.getBoundingClientRect().left-w.getBoundingClientRect().left-(w.clientWidth-o.offsetWidth)/2;}
   let h='<span></span><span></span>';for(let d=1;d<=31;d++)h+='<span class="dn">'+d+'</span>';const per={};
   for(let k=0;k<12;k++){const mo=(k+2)%12,yr=selYear+(k>=10?1:0),dim=new Date(Date.UTC(yr,mo+1,0)).getUTCDate();
     const m0=Math.round(Date.UTC(yr,mo,1)/DAY),mc={};for(let d=0;d<dim;d++){const x=at(m0+d);if(x&&x.c)mc[x.c]=(mc[x.c]||0)+1;}
@@ -991,7 +991,7 @@ loadLocal();renderSync();
 try{showTab(localStorage.getItem('td-tab')==='pay'?'pay':'travel');}catch(e){showTab('travel');}
 renderDocs();if(moves.length)render();else{$('where').textContent='No trips on this phone yet. Import your Travel Dates file at the bottom of the page, or sync with your private repository.';}
 SYNC.badge();SYNC.run();
-const VER=33;$('ver').textContent='App version '+VER+'.';
+const VER=34;$('ver').textContent='App version '+VER+'.';
 // Looks for a new version when the app opens or comes back to the screen, and offers it with one tap.
 if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)$('upd').hidden=false;});
