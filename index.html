@@ -87,6 +87,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .cal i.t{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 2px,transparent 2px 5px)}
 .cal i.p{opacity:.45}.cal i.td{outline:2px solid var(--ink);outline-offset:1px}
 .cal i[data-n]{cursor:pointer}.cal i.pk{opacity:1;outline:3px solid #d2ad55;outline-offset:1px;z-index:1}
+.upd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:30;background:#d2ad55;color:#14201b;border:0;border-radius:24px;padding:13px 20px;font:700 15px/1.2 inherit;font-family:inherit;box-shadow:0 4px 18px rgba(0,0,0,.35);white-space:nowrap;cursor:pointer}.upd[hidden]{display:none}
 .dayinfo{scroll-margin-bottom:84px}
 .dayp{border:1px solid var(--line);border-radius:12px;padding:14px;color:var(--ink);font-size:15px}
 .dayp .dl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}.dayp .dl label{margin:0}.dayp .dl input{width:84px}.dayp .dt{font-weight:600;margin-bottom:6px}
@@ -211,6 +212,7 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
   </div>
 </div></header>
 
+<button type="button" id="upd" class="upd" hidden>A new version is ready. Tap to update</button>
 <main>
 
 
@@ -274,7 +276,7 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
     <p class="note">The app asks for your PIN every time it opens, and again after a minute away.</p>
     <div class="acts"><button class="btn ghost" type="button" id="pin-ch">Change PIN</button><button class="btn ghost" type="button" id="pin-lock">Lock now</button></div>
     <div class="msg" id="imp-msg" role="status" style="color:var(--mut)"></div>
-    <p class="note" style="margin-top:14px">Your trips are stored on this phone. They only leave it when you sync to your own private repository.</p>
+    <p class="note" style="margin-top:14px">Your trips are stored on this phone. They only leave it when you sync to your own private repository. <span id="ver"></span></p>
   </div>
 </div></section>
 
@@ -538,7 +540,7 @@ function dayInfo(){const n=dayN;if(n===null)return;const x=at(n),c=x&&x.c?x.c:''
     '<div class="dt">Where are you?</div><div class="chips2">'+L.map(v=>'<button type="button" data-to="'+esc(v)+'" class="'+(v===sel?'on':'')+'"><i style="background:'+col(v)+'"></i>'+esc(v)+'</button>').join('')+
       (dayMore?'<button type="button" data-other="1">+ Other place</button>':'<button type="button" data-more="1">More places</button>')+(n>TODAY?'<button type="button" data-to="" class="'+(sel===''&&(c||dayTo==='')?'on':'')+'">Clear (not planned)</button>':'')+'</div>'+
     '<div class="dayact"><button class="btn sm" type="button" data-set="1">Save place</button>'+
-    (pi?'<button class="btn ghost sm" type="button" data-pay="'+(pi.paid?0:1)+'">'+(pi.paid?'Mark as not paid':'Mark as paid')+'</button>'+(x.t&&TD(n)!==1?'':'<button class="btn ghost sm" type="button" data-tv="'+(tv?0:1)+'">'+(tv?'Remove T':'T · Travel day')+'</button>')+(ov?'<button class="btn ghost sm" type="button" data-pay="r">Back to automatic</button>':''):'')+
+    (pi?'<button class="btn ghost sm" type="button" data-pay="'+(pi.paid?0:1)+'">'+(pi.paid?'Mark as not paid':'Mark as paid')+'</button>'+(x.t&&TD(n)!==1?'<button class="btn ghost sm" type="button" disabled style="opacity:.6">T · Travel day ✓</button>':'<button class="btn ghost sm" type="button" data-tv="'+(tv?0:1)+'">'+(tv?'Remove T':'T · Travel day')+'</button>')+(ov?'<button class="btn ghost sm" type="button" data-pay="r">Back to automatic</button>':''):'')+
     (dayUndo?'<button class="btn ghost sm" type="button" data-undo="1">Undo</button>':'')+'</div>'+
     '<div class="msg" role="status" style="color:var(--mut)">'+esc(dayMsg)+'</div></div>';}
 // Puts one place (or '' = not planned) on days a..b and leaves every other day as it was. The trips are rewritten to match;
@@ -960,7 +962,12 @@ loadLocal();renderSync();
 try{showTab(localStorage.getItem('td-tab')==='pay'?'pay':'travel');}catch(e){showTab('travel');}
 renderDocs();if(moves.length)render();else{$('where').textContent='No trips on this phone yet. Import your Travel Dates file at the bottom of the page, or sync with your private repository.';}
 SYNC.badge();SYNC.run();
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+const VER=29;$('ver').textContent='App version '+VER+'.';
+// Looks for a new version when the app opens or comes back to the screen, and offers it with one tap.
+if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)$('upd').hidden=false;});
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(g=>{g.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')g.update().catch(()=>{});});}).catch(()=>{}));}
+$('upd').addEventListener('click',()=>location.reload());
 
 }
 </script>
