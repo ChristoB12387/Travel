@@ -91,6 +91,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .dayp{border:1px solid var(--line);border-radius:12px;padding:14px;color:var(--ink);font-size:15px}
 .dayp .dl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}.dayp .dl label{margin:0}.dayp .dl input{width:84px}.dayp .dt{font-weight:600;margin-bottom:6px}
 .chips2{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.chips2 button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 12px;border-radius:20px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}.chips2 button.on{border:2px solid var(--ink);font-weight:700}.chips2 i{width:12px;height:12px;border-radius:3px}
+.cal i[data-n].tv{color:#fff;font-size:11px;font-weight:900}.cal i[data-n].t.tv{color:#0b2a18;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.6) 0 2px,rgba(255,255,255,.35) 2px 5px)}
 .cal i.x{background:transparent}
 .cal i[data-n]{display:grid;place-items:center;font:800 8px/1 system-ui,sans-serif;color:#ffd84d;letter-spacing:-.5px;overflow:hidden}
 .cal i.up{color:rgba(255,255,255,.75);text-decoration:line-through}
@@ -364,6 +365,10 @@ function eff(){const out=[];
     if(p&&p.to===m.to){if(un)p.until=un;continue;}
     out.push({...m,until:un});}
   return out;}
+// Travel days marked by hand: 1 = travel day, 0 = not one, undefined = automatic.
+const TD=d=>{const t=PAY.t;return t?t[sd(d)]:undefined;};
+// Shows T: SA travel days, days you land in or leave Qatar/Angola (unless paid), and days you marked.
+const isT=(n,x,pi)=>{if(x.t)return true;const t=TD(n);return t!==undefined?t===1:!!(pi&&pi.why&&!pi.paid);};
 function build(){
   const st=[];let prev=null;
   for(const m of eff()){
@@ -378,7 +383,7 @@ function build(){
   for(let i=0;i<st.length;i++) st[i].e=i<st.length-1?st[i+1].s-1:E;
   const n=H-base+1, c=new Array(n), tr=new Uint8Array(n);
   st.forEach((x,i)=>{for(let d=Math.max(x.s,base);d<=x.e;d++){c[d-base]=x.c;
-    if(x.c==='RSA'&&((d===x.s&&i>0)||(d===x.e&&i<st.length-1&&st[i+1].c)))tr[d-base]=1;}});
+    if(x.c==='RSA'&&((d===x.s&&i>0)||(d===x.e&&i<st.length-1&&st[i+1].c)||(d<=E&&TD(d)===1)))tr[d-base]=1;}});
   return {all:st,st:st.filter(x=>x.c),base,H,E,c,tr};
 }
 const at=d=>(d<M.base||d>M.E)?null:{c:M.c[d-M.base],t:M.tr[d-M.base]};
@@ -450,11 +455,11 @@ function renderCal(){
     for(let d=1;d<=31;d++){if(d>dim){h+='<i class="x"></i>';continue;}
       const n=Math.round(Date.UTC(yr,mo,d)/DAY),x=at(n);
       if(!x||!x.c){h+=n>TODAY?'<i class="np'+(n===dayN?' pk':'')+'" data-n="'+n+'" title="'+esc(nice(n))+' · not planned yet"></i>':'<i></i>';continue;}
-      per[x.c]=(per[x.c]||0)+1;const pi=P?P.day(n):null,sym=pi&&(pi.paid||pi.work)?(x.c==='ANGOLA'?'$$':'$'):'';
-      h+='<i data-n="'+n+'" class="'+(x.t?'t ':'')+(n>TODAY?'p ':'')+(n===TODAY?'td ':'')+(n===dayN?'pk ':'')+(sym&&!pi.paid?'up':'')+'" style="background-color:'+col(x.c)+'" title="'+esc(nice(n)+' · '+x.c+(x.t?' (travel day)':'')+(sym?(pi.paid?' · paid':' · not paid'):''))+'">'+sym+'</i>';}}
+      per[x.c]=(per[x.c]||0)+1;const pi=P?P.day(n):null,isTr=isT(n,x,pi),sym=isTr?(pi&&pi.paid?'T$':'T'):pi&&(pi.paid||pi.work)?(x.c==='ANGOLA'?'$$':'$'):'';
+      h+='<i data-n="'+n+'" class="'+(x.t?'t ':'')+(n>TODAY?'p ':'')+(n===TODAY?'td ':'')+(n===dayN?'pk ':'')+(isTr?'tv':sym&&!pi.paid?'up':'')+'" style="background-color:'+col(x.c)+'" title="'+esc(nice(n)+' · '+x.c+(isTr?' (travel day)':'')+(sym&&pi?(pi.paid?' · paid':' · not paid'):''))+'">'+sym+'</i>';}}
   $('cal').innerHTML=h;
   $('dl-cal').textContent='Download '+selYear+'/'+String((selYear+1)%100).padStart(2,'0')+' calendar CSV';$('dl-msg').textContent='';
-  $('legend').innerHTML=Object.entries(per).sort((a,b)=>b[1]-a[1]).map(([c,v])=>'<span><i style="background:'+col(c)+'"></i>'+esc(c)+' '+v+'</span>').join('')+'<span><i style="background:'+col('RSA')+';background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 2px,transparent 2px 5px)"></i>Travel day</span><span><b style="color:#b08a2e">$</b> paid Qatar day</span><span><b style="color:#b08a2e">$$</b> paid Angola day</span><span><s style="color:var(--mut)">$</s> not paid</span>';
+  $('legend').innerHTML=Object.entries(per).sort((a,b)=>b[1]-a[1]).map(([c,v])=>'<span><i style="background:'+col(c)+'"></i>'+esc(c)+' '+v+'</span>').join('')+'<span><i style="background:'+col('RSA')+';background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 2px,transparent 2px 5px)"></i>Travel day in SA</span><span><b>T</b> travel day</span><span><b style="color:#b08a2e">$</b> paid Qatar day</span><span><b style="color:#b08a2e">$$</b> paid Angola day</span><span><s style="color:var(--mut)">$</s> not paid</span>';
   if(dayN===null)$('dayinfo').textContent='';
 }
 function renderTrips(){
@@ -524,16 +529,16 @@ $('yrs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 let dayN=null;
 let dayTo=null,dayLen=1,dayUndo=null,dayMsg='',dayMore=false;
 const PLACES=()=>{const f={};for(const m of moves)if(m.to)f[m.to]=(f[m.to]||0)+(m.d>sd(TODAY-1100)?3:1);for(const c of extra)if(!(c in f))f[c]=99;return Object.entries(f).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);};
-function dayInfo(){const n=dayN;if(n===null)return;const x=at(n),c=x&&x.c?x.c:'',k=sd(n),ov=PAY.x&&k in PAY.x,pi=c?P.day(n):null,sel=dayTo===null?c:dayTo;
+function dayInfo(){const n=dayN;if(n===null)return;const x=at(n),c=x&&x.c?x.c:'',k=sd(n),ov=(PAY.x&&k in PAY.x)||TD(n)!==undefined,pi=c?P.day(n):null,tv=c?isT(n,x,pi):false,sel=dayTo===null?c:dayTo;
   const all=PLACES(),L=dayMore?all:all.slice(0,5);if(sel&&!L.includes(sel))L.push(sel);
   const end=n+dayLen-1;
   $('dayinfo').innerHTML='<div class="dayp"><b>'+esc(nice(n))+'</b>: '+(c?esc(c+(c==='RSA'?(x.t?' · travel day (counts as a day in SA)':' · tax day in SA'):' · full day out')+(n>TODAY?' · planned':'')):'not planned yet')+
-    (pi?'<br><b>'+(pi.paid?'Pay day'+(c==='ANGOLA'?' + outstation':''):'Not a pay day')+'</b>'+(ov?' (set by you)':(pi.why?' ('+esc(pi.why)+')':'')):'')+
+    (pi?'<br><b>'+(tv&&!x.t?'Travel day · ':'')+(pi.paid?'Pay day'+(c==='ANGOLA'?' + outstation':''):'Not a pay day')+'</b>'+(ov?' (set by you)':(pi.why?' ('+esc(pi.why)+')':'')):'')+
     '<div class="dl"><label for="dy-n">Number of days from here</label><input id="dy-n" type="number" inputmode="numeric" min="1" max="366" step="1" value="'+dayLen+'"><span id="dy-e">'+(dayLen>1?'to '+esc(nice(end)):'')+'</span></div>'+
     '<div class="dt">Where are you?</div><div class="chips2">'+L.map(v=>'<button type="button" data-to="'+esc(v)+'" class="'+(v===sel?'on':'')+'"><i style="background:'+col(v)+'"></i>'+esc(v)+'</button>').join('')+
       (dayMore?'<button type="button" data-other="1">+ Other place</button>':'<button type="button" data-more="1">More places</button>')+(n>TODAY?'<button type="button" data-to="" class="'+(sel===''&&(c||dayTo==='')?'on':'')+'">Clear (not planned)</button>':'')+'</div>'+
     '<div class="dayact"><button class="btn sm" type="button" data-set="1">Save place</button>'+
-    (pi?'<button class="btn ghost sm" type="button" data-pay="'+(pi.paid?0:1)+'">'+(pi.paid?'Mark as not paid':'Mark as paid')+'</button>'+(ov?'<button class="btn ghost sm" type="button" data-pay="r">Back to automatic pay</button>':''):'')+
+    (pi?'<button class="btn ghost sm" type="button" data-pay="'+(pi.paid?0:1)+'">'+(pi.paid?'Mark as not paid':'Mark as paid')+'</button>'+(x.t&&TD(n)!==1?'':'<button class="btn ghost sm" type="button" data-tv="'+(tv?0:1)+'">'+(tv?'Remove T':'T · Travel day')+'</button>')+(ov?'<button class="btn ghost sm" type="button" data-pay="r">Back to automatic</button>':''):'')+
     (dayUndo?'<button class="btn ghost sm" type="button" data-undo="1">Undo</button>':'')+'</div>'+
     '<div class="msg" role="status" style="color:var(--mut)">'+esc(dayMsg)+'</div></div>';}
 // Puts one place (or '' = not planned) on days a..b and leaves every other day as it was. The trips are rewritten to match;
@@ -577,9 +582,13 @@ $('dayinfo').addEventListener('click',e=>{const b=e.target.closest('button');if(
     if(!c&&dayTo===null){dayMsg='Choose a place first.';dayInfo();return;}
     const r=paintDays(dayN,z,c);if(!r){dayMsg='That change could not be made here. Nothing was changed.';dayInfo();return;}
     dayUndo=r;dayMsg='Saved: '+(c||'not planned')+', '+(dayLen>1?nice(dayN)+' to '+nice(z):nice(dayN))+'.';dayTo=null;persist();again();return;}
-  if(b.dataset.pay===undefined)return;const x={...(PAY.x||{})};
-  for(let d=dayN;d<dayN+dayLen;d++){const y=at(d),k=sd(d);if(!y||!y.c)continue;if(b.dataset.pay==='r')delete x[k];else x[k]=+b.dataset.pay;}
-  dayMsg='';PAY={...PAY,x,u:Date.now()};persist();again();});
+  const x={...(PAY.x||{})},t={...(PAY.t||{})};
+  if(b.dataset.tv!==undefined){for(let d=dayN;d<dayN+dayLen;d++){const y=at(d),k=sd(d);if(!y||!y.c)continue;
+      if(b.dataset.tv==='1'){t[k]=1;if(WORK.has(y.c))x[k]=0;}else if(t[k]===1){delete t[k];if(x[k]===0)delete x[k];}else t[k]=0;}
+    dayMsg='';PAY={...PAY,x,t,u:Date.now()};persist();again();return;}
+  if(b.dataset.pay===undefined)return;
+  for(let d=dayN;d<dayN+dayLen;d++){const y=at(d),k=sd(d);if(!y||!y.c)continue;if(b.dataset.pay==='r'){delete x[k];delete t[k];}else x[k]=+b.dataset.pay;}
+  dayMsg='';PAY={...PAY,x,t,u:Date.now()};persist();again();});
 $('csv').addEventListener('click',async()=>{if(!M)return;
   const rows=['From,To,Place,Days,Travel days in SA,Full days out'].concat(M.st.map(s=>{const c=count(s.s,s.e);return [sd(s.s),sd(s.e),'"'+s.c.replace(/"/g,'""')+'"',s.e-s.s+1,c.T,c.O].join(',');}));
   try{await navigator.clipboard.writeText(rows.join('\n'));$('csv-msg').textContent='Copied '+M.st.length+' trips. Paste into Excel.';}catch(e){$('csv-msg').textContent='Copy was blocked by the browser.';}});
