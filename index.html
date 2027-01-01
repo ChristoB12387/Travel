@@ -107,6 +107,8 @@ body{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
 .pc .num{font-size:34px}.pc small{display:block;color:var(--mut);font-size:13px;line-height:1.3}
 .pc.gold{background:color-mix(in srgb,var(--gold) 18%,var(--card));border-color:var(--gold)}
 td.neg{color:var(--ok)}td.pos{color:var(--bad)}
+tfoot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
+.t183{border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:14px;max-width:560px}.t183 .tt{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:18px}.t183 .badge{font-size:14px}.t183 .bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line);margin:10px 0 6px}.t183 .bar .w{background:#2f8f5b}.t183 .bar .p{background:#2f8f5b;opacity:.4}.t183 .kv b{text-align:right}
 tr.fut td{opacity:.55}
 tr.erow{cursor:pointer}tr.erow:hover td{background:color-mix(in srgb,var(--gold) 10%,transparent)}
 .sset{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 14px}
@@ -291,6 +293,7 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
   <h2 style="margin-top:18px">Month by month</h2>
   <p class="sub">Paid days come from your payslip (salary ÷ day rate). A month shows – until it is over or its payslip is uploaded; a finished month without a payslip uses your usual days per month, marked est. Balance = days paid minus days worked: <b class="bad">+ paid ahead</b> (you owe days), <b class="ok">− owed to you</b>. Faded rows are planned.</p>
   <div class="scroll"><table id="py-t"></table></div>
+  <div id="py-183"></div>
   <h2 style="margin-top:24px">Work stretches</h2>
   <p class="sub">Each unbroken run of paid days. Days past the extension limit are extension days. For each stretch, choose whether its extension days were paid out or counted towards your 183.</p>
   <div class="scroll"><table id="py-s"></table></div>
@@ -698,7 +701,14 @@ function renderPay(){if(!P)return;const S=P.S,sel=$('py-y'),y0=yOf(M.base,S),y1=
   let h='<thead><tr><th>Month</th><th>Qatar</th><th>Angola</th><th>Ext</th><th>Worked</th><th>Paid</th><th>Balance</th><th>Outstation due</th><th>Outstation paid</th></tr></thead><tbody>';
   if(Y.open)h+='<tr><td>Carried in</td><td></td><td></td><td></td><td></td><td></td><td class="'+(Y.open<0?'neg':'pos')+'">'+(Y.open>0?'+':'')+fd(Y.open)+'</td><td></td><td></td></tr>';
   for(const r of R)h+='<tr class="'+(r.fut?'fut':'')+'"><td>'+esc(r.label)+(r.cur?' *':'')+'</td><td>'+(r.q||'')+'</td><td>'+(r.an||'')+'</td><td>'+(r.ex?r.ex+(r.xp?(r.xp===r.ex?' paid':' ('+r.xp+' paid)'):''):'')+'</td><td>'+fd(r.cnt)+'</td><td>'+(r.ns?'no salary':r.done?fd(r.pd)+(r.slip?'':' <small>(est.)</small>'):'–')+(r.slip?(r.slip.kind==='hr'?' (HR)':' ✓'):'')+'</td><td class="'+(!r.done?'':r.bal<0?'neg':r.bal>0?'pos':'')+'">'+(r.done?(r.bal>0?'+':'')+fd(r.bal):'–')+'</td><td>'+(r.due?'$'+f2(r.due):'')+'</td><td>'+(r.got===null?'':'$'+f2(r.got)+(r.slip.diff?' <small>(incl. $'+f2(r.slip.diff)+' late)</small>':''))+'</td></tr>';
-  $('py-t').innerHTML=h+'</tbody>';
+  const tq=sum(R,r=>r.q),ta=sum(R,r=>r.an),xo=sum(R,r=>r.xp),xc=ex-xo,tg=Math.round(S.per*12*100)/100,gap=Math.round((tg-wkAll)*100)/100,nd=v=>fd(v)+(v===1?' day':' days');
+  h+='</tbody><tfoot><tr><td>Total'+(est?' <small>incl. plans</small>':'')+'</td><td>'+tq+'</td><td>'+ta+'</td><td>'+ex+'</td><td>'+fd(wkAll)+'</td><td>'+fd(pdNow)+'</td><td class="'+(balNow<0?'neg':balNow>0?'pos':'')+'">'+(balNow>0?'+':'')+fd(balNow)+'</td><td>$'+f2(sum(R,r=>r.due))+'</td><td>'+(withSlip.length?'$'+f2(sum(withSlip,r=>r.got)):'')+'</td></tr></tfoot>';
+  $('py-t').innerHTML=h;
+  $('py-183').innerHTML=!(tg>0)?'':'<div class="t183"><div class="tt"><b>'+fd(wkAll)+' of '+nd(tg)+'</b><span class="badge '+(gap>0?(est?'b-warn':'b-bad'):'b-ok')+'">'+(gap>0?(est?nd(gap)+' still to plan':nd(gap)+' short'):gap<0?nd(-gap)+' over':'Exactly '+fd(tg))+'</span></div>'+
+    '<div class="bar"><i class="w" style="width:'+Math.min(100,wk/tg*100)+'%"></i><i class="p" style="width:'+Math.max(0,Math.min(100-wk/tg*100,(wkAll-wk)/tg*100))+'%"></i></div>'+
+    '<div class="kv"><span>Worked'+(est?' so far':'')+'</span><b>'+nd(wk)+'</b></div>'+(est?'<div class="kv"><span>Still planned</span><b>'+nd(wkAll-wk)+'</b></div>':'')+
+    '<div class="kv"><span>Extension days counted in the '+fd(tg)+'</span><b>'+nd(xc)+'</b></div>'+
+    '<div class="kv"><span>Extension days paid out separately (not counted)</span><b>'+nd(xo)+(xo?' · $'+f2(xo*S.rate):'')+'</b></div></div>';
   const a0=pyS(y,S),e0=pyE(y,S),st=P.runs.filter(q=>q.e>=a0&&q.s<=e0);
   $('py-s').innerHTML='<thead><tr><th>From</th><th>To</th><th>Qatar</th><th>Angola</th><th>Days</th><th>Extension</th><th>Extension days are</th></tr></thead><tbody>'+(st.length?st.map(q=>{let qa=0,an=0,ex=0,m=0;for(let d=q.s;d<=q.e;d++){const i=d-M.base;if(M.c[i]==='ANGOLA')an++;else qa++;if(P.ext[i]){ex++;m=P.ext[i];}}
     return '<tr class="'+(q.s>TODAY?'fut':'')+'"><td>'+esc(nice(q.s))+'</td><td>'+esc(nice(q.e))+'</td><td>'+(qa||'')+'</td><td>'+(an||'')+'</td><td><b>'+(q.e-q.s+1)+'</b></td><td>'+(ex||'')+'</td><td>'+(ex?'<select class="xsel" data-s="'+sd(q.s)+'"><option value="pay"'+(m===2?' selected':'')+'>Paid out ($'+f2(ex*S.rate)+')</option><option value="count"'+(m===1?' selected':'')+'>Counted towards 183</option></select>':'')+'</td></tr>';}).join(''):'<tr><td colspan="7">No paid days in this pay year.</td></tr>')+'</tbody>';
@@ -962,7 +972,7 @@ loadLocal();renderSync();
 try{showTab(localStorage.getItem('td-tab')==='pay'?'pay':'travel');}catch(e){showTab('travel');}
 renderDocs();if(moves.length)render();else{$('where').textContent='No trips on this phone yet. Import your Travel Dates file at the bottom of the page, or sync with your private repository.';}
 SYNC.badge();SYNC.run();
-const VER=30;$('ver').textContent='App version '+VER+'.';
+const VER=31;$('ver').textContent='App version '+VER+'.';
 // Looks for a new version when the app opens or comes back to the screen, and offers it with one tap.
 if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)$('upd').hidden=false;});
