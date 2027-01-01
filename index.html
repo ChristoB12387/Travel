@@ -206,7 +206,7 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 
 <section data-tab="travel" class="band"><div class="wrap">
   <h2>Year calendar</h2>
-  <p class="sub">Each square is one day. Striped squares are travel days in SA. Faded squares are planned trips. Tap a day to see it.</p>
+  <p class="sub">Each square is one day. Striped squares are travel days in SA. Faded squares are planned trips. Grey squares are not planned yet. Tap a day to see it or to plan a trip.</p>
   <div class="yrs" id="yrs"></div>
   <div class="acts" style="margin:0 0 12px"><button class="btn" type="button" id="dl-cal">Download calendar CSV</button><span class="msg" id="dl-msg" role="status" style="margin:0;color:var(--mut)"></span></div>
   <div class="scroll"><div class="cal" id="cal" style="min-width:560px"></div></div>
@@ -354,14 +354,17 @@ function build(){
     const s=ds(m.d)+(prev&&prev.to==='RSA'&&m.to!=='RSA'?1:0);
     st.push({c:m.to,s,id:m.id,d:m.d,note:m.note||''}); prev=m; }
   if(!st.length) return null;
-  const last=Math.max(TODAY,st[st.length-1].s), H=tyE(ty(last)), base=st[0].s;
-  for(let i=0;i<st.length;i++) st[i].e=i<st.length-1?st[i+1].s-1:H;
+  // H = last day the calendar can show (always includes the next tax year). E = last day with a known or planned place.
+  // A last stay abroad with no flight home yet runs for at most one extension limit, so later days stay empty, not worked or paid.
+  const lx=st[st.length-1], last=Math.max(TODAY,lx.s), base=st[0].s, H=Math.max(tyE(ty(last)),tyE(ty(TODAY)+1));
+  const E=lx.c==='RSA'?tyE(ty(last)):Math.min(tyE(ty(last)),Math.max(TODAY,lx.s+(Math.round(parseFloat((PAY.s||{}).ext))||42)-1));
+  for(let i=0;i<st.length;i++) st[i].e=i<st.length-1?st[i+1].s-1:E;
   const n=H-base+1, c=new Array(n), tr=new Uint8Array(n);
   st.forEach((x,i)=>{for(let d=Math.max(x.s,base);d<=x.e;d++){c[d-base]=x.c;
     if(x.c==='RSA'&&((d===x.s&&i>0)||(d===x.e&&i<st.length-1)))tr[d-base]=1;}});
-  return {st,base,H,c,tr};
+  return {st,base,H,E,c,tr};
 }
-const at=d=>(d<M.base||d>M.H)?null:{c:M.c[d-M.base],t:M.tr[d-M.base]};
+const at=d=>(d<M.base||d>M.E)?null:{c:M.c[d-M.base],t:M.tr[d-M.base]};
 function count(a,b){let O=0,T=0,R=0;for(let d=Math.max(a,M.base);d<=Math.min(b,M.H);d++){const x=M.c[d-M.base];if(!x)continue;if(x!=='RSA')O++;else if(M.tr[d-M.base])T++;else R++;}return{O,T,R,SA:T+R};}
 function runs(upto){const r=[];let s=null;for(let d=M.base;d<=Math.min(M.H,upto);d++){const o=M.c[d-M.base]&&M.c[d-M.base]!=='RSA';if(o&&s===null)s=d;if(!o&&s!==null){r.push([s,d-1]);s=null;}}if(s!==null)r.push([s,Math.min(M.H,upto)]);return r;}
 function test(y,upto){
@@ -413,7 +416,7 @@ function render(){
   P=payCalc();renderYears();renderCal();renderTrips();renderChips();renderPay();
 }
 function renderYears(){
-  const y0=ty(M.base),y1=ty(M.H);let h='<thead><tr><th>Tax year</th><th>Full days out</th><th>Travel days</th><th>Tax days in SA</th><th>Days in SA</th><th>Total</th><th>183/60</th><th>CSV</th></tr></thead><tbody>';
+  const y0=ty(M.base),y1=ty(M.E);let h='<thead><tr><th>Tax year</th><th>Full days out</th><th>Travel days</th><th>Tax days in SA</th><th>Days in SA</th><th>Total</th><th>183/60</th><th>CSV</th></tr></thead><tbody>';
   for(let y=y1;y>=y0;y--){const c=count(tyS(y),tyE(y)),t=test(y,y===ty(TODAY)?M.H:tyE(y));
     h+='<tr'+(y===ty(TODAY)?' class="cur"':'')+'><td>'+y+'/'+String((y+1)%100).padStart(2,'0')+(y===ty(TODAY)?' *':'')+'</td><td><b>'+c.O+'</b></td><td>'+c.T+'</td><td>'+c.R+'</td><td>'+c.SA+'</td><td>'+(c.O+c.SA)+'</td><td class="'+(t.q?'ok':(y===y0?'':'bad'))+'">'+(t.q?'Met':(y===y0?'No earlier records':'Not met'))+'</td><td><button type="button" class="btn ghost sm" data-yr="'+y+'">Download</button></td></tr>';}
   $('years').innerHTML=h+'</tbody>';
@@ -427,7 +430,7 @@ function renderCal(){
     h+='<span class="m">'+MON[mo]+'</span>';
     for(let d=1;d<=31;d++){if(d>dim){h+='<i class="x"></i>';continue;}
       const n=Math.round(Date.UTC(yr,mo,d)/DAY),x=at(n);
-      if(!x||!x.c){h+='<i></i>';continue;}
+      if(!x||!x.c){h+=n>M.E?'<i class="np" data-n="'+n+'" title="'+esc(nice(n))+' · not planned yet"></i>':'<i></i>';continue;}
       per[x.c]=(per[x.c]||0)+1;const pi=P?P.day(n):null,sym=pi&&(pi.paid||pi.work)?(x.c==='ANGOLA'?'$$':'$'):'';
       h+='<i data-n="'+n+'" class="'+(x.t?'t ':'')+(n>TODAY?'p ':'')+(n===TODAY?'td ':'')+(sym&&!pi.paid?'up':'')+'" style="background-color:'+col(x.c)+'" title="'+esc(nice(n)+' · '+x.c+(x.t?' (travel day)':'')+(sym?(pi.paid?' · paid':' · not paid'):''))+'">'+sym+'</i>';}}
   $('cal').innerHTML=h;
@@ -459,7 +462,7 @@ function renderChips(){
 }
 function hint(){
   const dv=$('f-d').value,to=norm($('f-to').value||'');if(!M||!dv||!to){$('f-hint').textContent='';return;}
-  const d=ds(dv),before=at(d-1)||at(d),from=before?before.c:'?';
+  const d=ds(dv),before=at(d-1)||at(d),from=before?before.c:(d>M.E?M.st[M.st.length-1].c:'?');
   let t;
   if(from===to)t='You are already in '+to+' then. Check the date or place.';
   else if(from==='RSA')t=short(d)+' counts as an SA travel day. '+to+' starts '+short(d+1)+'.';
@@ -471,7 +474,7 @@ function resetForm(){editId=null;$('f-title').textContent='Log a travel day';$('
 
 $('f-d').value=sd(TODAY);
 const WORK=new Set(['QATAR','ANGOLA']);
-function landDefault(d,to){if(!d||!WORK.has(to))return '';const b=M?at(ds(d)-1):null;return (b&&b.c==='RSA'&&to==='QATAR')?sd(ds(d)+1):d;}
+function landDefault(d,to){if(!d||!WORK.has(to))return '';const b=M?(at(ds(d)-1)||(ds(d)>M.E?M.st[M.st.length-1]:null)):null;return (b&&b.c==='RSA'&&to==='QATAR')?sd(ds(d)+1):d;}
 function landShow(keep){const to=norm($('f-to').value||''),d=$('f-d').value;const on=WORK.has(to);$('land-w').hidden=!on;
   if(on&&!keep){const prev=editId&&moves.find(m=>m.id===editId);$('f-land').value=(prev&&prev.land&&prev.to===to)?prev.land:landDefault(d,to);}}
 $('f').addEventListener('input',e=>{hint();if(M)renderChips();if(e.target.id!=='f-land')landShow();});
@@ -493,12 +496,12 @@ $('trips').addEventListener('click',e=>{const b=e.target.closest('.trip');if(!b)
 $('tf').addEventListener('change',()=>{if(M)renderTrips();});
 $('yrs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;selYear=+b.dataset.y;renderCal();});
 let dayN=null;
-function dayInfo(){const n=dayN;if(n===null)return;const x=at(n);if(!x)return;const pi=P.day(n),k=sd(n),ov=PAY.x&&k in PAY.x;
+function dayInfo(){const n=dayN;if(n===null)return;const x=at(n);if(!x){$('dayinfo').innerHTML=esc(nice(n))+': not planned yet. <button type="button" class="btn ghost sm" data-plan="'+sd(n)+'">Log a trip on this day</button>';return;}const pi=P.day(n),k=sd(n),ov=PAY.x&&k in PAY.x;
   $('dayinfo').innerHTML=esc(nice(n)+': '+x.c+(x.c==='RSA'?(x.t?' · travel day (counts as a day in SA)':' · tax day in SA'):' · full day out')+(n>TODAY?' · planned':''))+
    '<br><b>'+(pi.paid?'Pay day'+(x.c==='ANGOLA'?' + outstation':''):'Not a pay day')+'</b>'+(ov?' (set by you)':(pi.why?' ('+esc(pi.why)+')':''))+
    '<div class="dayact"><button class="btn sm" type="button" data-pay="'+(pi.paid?0:1)+'">'+(pi.paid?'Mark as not paid':'Mark as paid')+'</button>'+(ov?'<button class="btn ghost sm" type="button" data-pay="r">Back to automatic</button>':'')+'</div>';}
 $('cal').addEventListener('click',e=>{const i=e.target.closest('i[data-n]');if(!i)return;dayN=+i.dataset.n;dayInfo();});
-$('dayinfo').addEventListener('click',e=>{const b=e.target.closest('button[data-pay]');if(!b||dayN===null)return;const k=sd(dayN),x={...(PAY.x||{})};
+$('dayinfo').addEventListener('click',e=>{const g=e.target.closest('button[data-plan]');if(g){resetForm();$('f-d').value=g.dataset.plan;landShow();hint();$('f-title').scrollIntoView({behavior:'smooth',block:'start'});return;}const b=e.target.closest('button[data-pay]');if(!b||dayN===null)return;const k=sd(dayN),x={...(PAY.x||{})};
   if(b.dataset.pay==='r')delete x[k];else x[k]=+b.dataset.pay;PAY={...PAY,x,u:Date.now()};persist();const keep=dayN;render();dayN=keep;dayInfo();});
 $('csv').addEventListener('click',async()=>{if(!M)return;
   const rows=['From,To,Place,Days,Travel days in SA,Full days out'].concat(M.st.map(s=>{const c=count(s.s,s.e);return [sd(s.s),sd(s.e),'"'+s.c.replace(/"/g,'""')+'"',s.e-s.s+1,c.T,c.O].join(',');}));
@@ -538,7 +541,7 @@ $('dl-cal').addEventListener('click',()=>{if(!M)return;const y=selYear,rows=[['T
   if(y===ty(TODAY))rows.push(['','Includes planned trips after '+sd(TODAY)]);
   save('Travel-dates-'+y+'-'+(y+1)+'.csv',rows,'dl-msg');});
 $('dl-yrs').addEventListener('click',()=>{if(!M)return;const rows=[['Tax year','Full days out','Travel days','Tax days in SA','Days in SA','Total','183/60 test','Best 12-month window','Full days out in window','Longest unbroken stretch']];
-  const y0=ty(M.base),y1=ty(M.H);
+  const y0=ty(M.base),y1=ty(M.E);
   for(let y=y0;y<=y1;y++){const c=count(tyS(y),tyE(y)),t=test(y,y===ty(TODAY)?M.H:tyE(y));
     rows.push([yl(y)+(y===ty(TODAY)?' (incl. planned)':''),c.O,c.T,c.R,c.SA,c.O+c.SA,t.q?'Met':(y===y0?'No earlier records':'Not met'),sd(t.s)+' to '+sd(t.e),t.o,t.lr]);}
   save('Travel-dates-every-tax-year.csv',rows,'dl-msg2');});
@@ -559,7 +562,7 @@ function payCalc(){if(!M)return null;const S=PS(),n=M.H-M.base+1,auto=new Int8Ar
   const ms=[];for(const m of[...moves].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.seq||0)-(b.seq||0)))if(!ms.length||ms[ms.length-1].to!==m.to)ms.push(m);
   for(let i=0;i<ms.length;i++){if(!WORK.has(ms[i].to)||(i>0&&WORK.has(ms[i-1].to)))continue;
     const pv=ms[i-1],d=ds(ms[i].d);const A=ms[i].land?ds(ms[i].land):((pv&&pv.to==='RSA'&&ms[i].to==='QATAR'&&pv.d!==ms[i].d)?d+1:d);
-    let j=i+1;while(j<ms.length&&WORK.has(ms[j].to))j++;const X=j<ms.length?ds(ms[j].d):M.H+1;
+    let j=i+1;while(j<ms.length&&WORK.has(ms[j].to))j++;const X=j<ms.length?ds(ms[j].d):M.E+1;
     if(A>=M.base&&A<=M.H){auto[A-M.base]=0;why[A-M.base]='day you landed';}
     for(let k=Math.max(A+1,M.base);k<Math.min(X,M.H+1);k++)auto[k-M.base]=1;
     if(X<=M.H&&X>=M.base&&WORK.has(M.c[X-M.base])){auto[X-M.base]=0;why[X-M.base]='day you left';}}
@@ -583,7 +586,7 @@ function payYear(y){const S=P.S,rows=[],a0=pyS(y,S);let bal=-(parseFloat((PAY.op
     const cnt=q+an-xp;bal+=pd-cnt;
     rows.push({ym,label:MON[mo]+' '+yr,a,b,q,an,ex,xp,cnt,wd,pd,bal,slip,done:!!slip||b<TODAY,ns:!slip&&!!(PAY.nosal||{})[ym],fut,cur:a<=TODAY&&b>=TODAY,due:an*S.out,got:slip?(slip.out||0)+(slip.diff||0):null});}
   return{rows,open};}
-function renderPay(){if(!P)return;const S=P.S,sel=$('py-y'),y0=yOf(M.base,S),y1=yOf(M.H,S),cur=sel.value?+sel.value:yOf(TODAY,S);
+function renderPay(){if(!P)return;const S=P.S,sel=$('py-y'),y0=yOf(M.base,S),y1=yOf(M.E,S),cur=sel.value?+sel.value:yOf(TODAY,S);
   sel.innerHTML='';for(let y=y1;y>=y0;y--){const e=new Date(pyE(y,S)*DAY);sel.insertAdjacentHTML('beforeend','<option value="'+y+'">'+MON[S.start-1]+' '+y+' – '+MON[e.getUTCMonth()]+' '+e.getUTCFullYear()+'</option>');}
   sel.value=String(Math.min(Math.max(cur,y0),y1));const y=+sel.value,Y=payYear(y),R=Y.rows;
   const past=R.filter(r=>r.done),last=past.length?past[past.length-1]:null;
