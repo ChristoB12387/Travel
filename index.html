@@ -534,6 +534,14 @@ $('yrs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 let dayN=null;
 let dayTo=null,dayLen=1,dayUndo=null,dayMsg='',dayMore=false;
 const PLACES=()=>{const f={};for(const m of moves)if(m.to)f[m.to]=(f[m.to]||0)+(m.d>sd(TODAY-1100)?3:1);for(const c of extra)if(!(c in f))f[c]=99;return Object.entries(f).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);};
+const msig=()=>moves.map(m=>m.id+':'+(m.u||0)).sort().join();
+const canUndo=()=>!!dayUndo&&dayUndo.sig===msig();
+// What the days become when deleted: the place on both sides if it is the same, otherwise "not planned" (future only),
+// otherwise the place before or after. null = nothing to delete.
+function delTo(a,b){let has=false;const C=new Set();for(let d=a;d<=b;d++){const x=at(d);if(x&&x.c){has=true;C.add(x.c);}else C.add('');}if(!has)return null;
+  const g=d=>{const x=at(d);return x&&x.c?x.c:'';},p=g(a-1),q=g(b+1),one=C.size===1?[...C][0]:null;
+  if(p&&p===q&&one!==p)return p;if(a>TODAY)return '';if(b>TODAY)return null;if(p&&one!==p)return p;if(q&&one!==q)return q;return null;}
+function delBtn(){const b=dayN+dayLen-1,t=delTo(dayN,b);return t===null?'':'<button class="btn red sm" type="button" data-del="1">Delete '+(dayLen>1?dayLen+' days':'this day')+'</button>';}
 function dayInfo(){const n=dayN;if(n===null)return;const x=at(n),c=x&&x.c?x.c:'',k=sd(n),ov=(PAY.x&&k in PAY.x)||TD(n)!==undefined,pi=c?P.day(n):null,tv=c?isT(n,x,pi):false,sel=dayTo===null?c:dayTo;
   const all=PLACES(),L=dayMore?all:all.slice(0,5);if(sel&&!L.includes(sel))L.push(sel);
   const end=n+dayLen-1;
@@ -541,10 +549,10 @@ function dayInfo(){const n=dayN;if(n===null)return;const x=at(n),c=x&&x.c?x.c:''
     (pi?'<br><b>'+(tv&&!x.t?'Travel day · ':'')+(pi.paid?'Pay day'+(c==='ANGOLA'?' + outstation':''):'Not a pay day')+'</b>'+(ov?' (set by you)':(pi.why?' ('+esc(pi.why)+')':'')):'')+
     '<div class="dl"><label for="dy-n">Number of days from here</label><input id="dy-n" type="number" inputmode="numeric" min="1" max="366" step="1" value="'+dayLen+'"><span id="dy-e">'+(dayLen>1?'to '+esc(nice(end)):'')+'</span></div>'+
     '<div class="dt">Where are you?</div><div class="chips2">'+L.map(v=>'<button type="button" data-to="'+esc(v)+'" class="'+(v===sel?'on':'')+'"><i style="background:'+col(v)+'"></i>'+esc(v)+'</button>').join('')+
-      (dayMore?'<button type="button" data-other="1">+ Other place</button>':'<button type="button" data-more="1">More places</button>')+(n>TODAY?'<button type="button" data-to="" class="'+(sel===''&&(c||dayTo==='')?'on':'')+'">Clear (not planned)</button>':'')+'</div>'+
+      (dayMore?'<button type="button" data-other="1">+ Other place</button>':'<button type="button" data-more="1">More places</button>')+'</div>'+
     '<div class="dayact"><button class="btn sm" type="button" data-set="1">Save place</button>'+
     (pi?'<button class="btn ghost sm" type="button" data-pay="'+(pi.paid?0:1)+'">'+(pi.paid?'Mark as not paid':'Mark as paid')+'</button>'+(x.t&&TD(n)!==1?'<button class="btn ghost sm" type="button" disabled style="opacity:.6">T · Travel day ✓</button>':'<button class="btn ghost sm" type="button" data-tv="'+(tv?0:1)+'">'+(tv?'Remove T':'T · Travel day')+'</button>')+(ov?'<button class="btn ghost sm" type="button" data-pay="r">Back to automatic</button>':''):'')+
-    (dayUndo?'<button class="btn ghost sm" type="button" data-undo="1">Undo</button>':'')+'</div>'+
+    '<span id="dy-del">'+delBtn()+'</span>'+(canUndo()?'<button class="btn ghost sm" type="button" data-undo="1">Undo</button>':'')+'</div>'+
     '<div class="msg" role="status" style="color:var(--mut)">'+esc(dayMsg)+'</div></div>';}
 // Puts one place (or '' = not planned) on days a..b and leaves every other day as it was. The trips are rewritten to match;
 // if the rebuilt calendar is not exactly what was asked for, nothing is changed.
@@ -565,28 +573,39 @@ function paintDays(a,b,to){
       if(q&&!q.c)m.days=x.e+1-d;else if(nx){if(m.days)m.days=Math.max(1,nx-d);}}
     use.add(m.id);out.push(m);});
   for(let i=1;i<out.length;i++)if(out[i].d===out[i-1].d&&!((out[i].seq||0)>(out[i-1].seq||0)))out[i].seq=(out[i-1].seq||0)+1;
-  const T={...oldT};
-  // repeats of the same place outside the edited part are left alone; inside or after it they would come back to life
-  const keep=old.filter(m=>!use.has(m.id)&&ds(m.d)<a-1&&!A.some(x=>x.id===m.id));
-  for(const m of old)if(!use.has(m.id)&&!keep.includes(m))T[m.id]=now;
-  moves=[...keep,...out.map(m=>{const o=by.get(m.id);return o&&JSON.stringify(o)===JSON.stringify(m)?o:{...m,u:Math.max(now,(oldT[m.id]||0)+1)};})];TOMB=T;
-  const was=M;M=build();let ok=!!M;if(ok)for(const[d,c]of want){const x=at(d);if(((x&&x.c)||'')!==c){ok=false;break;}}
-  if(!ok){moves=old;TOMB=oldT;M=was;return false;}
+  // Entries that own no day of their own (a second flight on the same date, or a repeat of the same place) still decide
+  // which days are landing days and so what is paid. Outside the edited days they are kept; if one gets in the way, it is dropped.
+  const paidOf=()=>{const q=payCalc();return d=>q.day(d).paid;},was=M,pay0=paidOf();
+  const far=m=>ds(m.d)<a-1||ds(m.d)>b+1,rest=old.filter(m=>!use.has(m.id)),zero=new Set(A.filter(x=>x.e<x.s).map(x=>x.id));
+  const tries=[rest.filter(far),rest.filter(m=>far(m)&&!(m.days>0)),rest.filter(m=>far(m)&&(ds(m.d)<a-1||zero.has(m.id))&&!(m.days>0)),rest.filter(m=>far(m)&&ds(m.d)<a-1),rest.filter(m=>ds(m.d)<a-1&&!zero.has(m.id))];
+  let best=null;
+  for(const keep of tries){const T={...oldT};for(const m of rest)if(!keep.includes(m))T[m.id]=now;
+    moves=[...keep,...out.map(m=>{const o=by.get(m.id);return o&&JSON.stringify(o)===JSON.stringify(m)?o:{...m,u:Math.max(now,(oldT[m.id]||0)+1)};})];
+    M=build();let ok=!!M;if(ok)for(const[d,c]of want){const x=at(d);if(((x&&x.c)||'')!==c){ok=false;break;}}
+    if(!ok)continue;const p1=paidOf();let n=0;for(let d=Math.max(M.base,was.base);d<=Math.min(M.H,H);d++)if((d<a-1||d>b+1)&&p1(d)!==pay0(d))n++;
+    if(!best||n<best.n)best={n,moves,T,M};if(!n)break;}
+  if(!best){moves=old;M=was;return false;}
+  moves=best.moves;TOMB=best.T;M=best.M;
   return{old};}
 function undoPaint(u){const now=Date.now()+1,was=new Map(u.old.map(m=>[m.id,m])),cur=new Map(moves.map(m=>[m.id,m])),T={...TOMB};
   for(const m of moves)if(!was.has(m.id))T[m.id]=now;
   moves=u.old.map(m=>{const c=cur.get(m.id);return c&&JSON.stringify(c)===JSON.stringify(m)?m:{...m,u:now+1};});TOMB=T;}
-$('cal').addEventListener('click',e=>{const i=e.target.closest('i[data-n]');if(!i)return;dayN=+i.dataset.n;dayTo=null;dayLen=1;dayUndo=null;dayMsg='';dayMore=false;renderCal();dayInfo();$('dayinfo').scrollIntoView({behavior:'smooth',block:'nearest'});});
-$('dayinfo').addEventListener('input',e=>{if(e.target.id!=='dy-n')return;const v=Math.round(parseFloat(e.target.value));dayLen=v>=1?Math.min(v,366,M.H-dayN+1):1;$('dy-e').textContent=dayLen>1?'to '+nice(dayN+dayLen-1):'';});
+$('cal').addEventListener('click',e=>{const i=e.target.closest('i[data-n]');if(!i)return;dayN=+i.dataset.n;dayTo=null;dayLen=1;dayMsg='';dayMore=false;renderCal();dayInfo();$('dayinfo').scrollIntoView({behavior:'smooth',block:'nearest'});});
+$('dayinfo').addEventListener('input',e=>{if(e.target.id!=='dy-n')return;const v=Math.round(parseFloat(e.target.value));dayLen=v>=1?Math.min(v,366,M.H-dayN+1):1;$('dy-e').textContent=dayLen>1?'to '+nice(dayN+dayLen-1):'';$('dy-del').innerHTML=delBtn();});
 $('dayinfo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||dayN===null)return;const keep=dayN,again=()=>{render();dayN=keep;dayInfo();};
   if(b.dataset.more){dayMore=true;dayInfo();return;}
   if(b.dataset.other){const v=norm(prompt('Name of the place')||'');if(v){dayTo=v;dayInfo();}return;}
   if(b.dataset.to!==undefined){dayTo=b.dataset.to;dayInfo();return;}
-  if(b.dataset.undo){undoPaint(dayUndo);dayUndo=null;dayTo=null;dayMsg='Undone.';persist();again();return;}
+  if(b.dataset.undo){if(!canUndo()){dayUndo=null;dayInfo();return;}undoPaint(dayUndo);if(dayUndo.pay)PAY={...PAY,x:dayUndo.pay.x||{},t:dayUndo.pay.t||{},u:Date.now()};dayUndo=null;dayTo=null;dayMsg='Undone.';persist();again();return;}
+  if(b.dataset.del){const z=dayN+dayLen-1,c=delTo(dayN,z);if(c===null)return;const r=paintDays(dayN,z,c);
+    if(!r){dayMsg='Those days could not be deleted here. Nothing was changed.';dayInfo();return;}
+    r.pay=PAY;r.sig=msig();const x={...(PAY.x||{})},t={...(PAY.t||{})};let h=0;for(let d=dayN;d<=z;d++){const k=sd(d);if(k in x||k in t)h=1;delete x[k];delete t[k];}
+    if(h)PAY={...PAY,x,t,u:Date.now()};else delete r.pay;
+    dayUndo=r;dayMsg='Deleted. '+(dayLen>1?nice(dayN)+' to '+nice(z)+' are':nice(dayN)+' is')+' now '+(c||'not planned')+'.';dayTo=null;persist();again();return;}
   if(b.dataset.set){const x=at(dayN),c=dayTo===null?(x&&x.c)||'':dayTo,z=dayN+dayLen-1;
     if(!c&&dayTo===null){dayMsg='Choose a place first.';dayInfo();return;}
     const r=paintDays(dayN,z,c);if(!r){dayMsg='That change could not be made here. Nothing was changed.';dayInfo();return;}
-    dayUndo=r;dayMsg='Saved: '+(c||'not planned')+', '+(dayLen>1?nice(dayN)+' to '+nice(z):nice(dayN))+'.';dayTo=null;persist();again();return;}
+    r.sig=msig();dayUndo=r;dayMsg='Saved: '+(c||'not planned')+', '+(dayLen>1?nice(dayN)+' to '+nice(z):nice(dayN))+'.';dayTo=null;persist();again();return;}
   const x={...(PAY.x||{})},t={...(PAY.t||{})};
   if(b.dataset.tv!==undefined){for(let d=dayN;d<dayN+dayLen;d++){const y=at(d),k=sd(d);if(!y||!y.c)continue;
       if(b.dataset.tv==='1'){t[k]=1;if(WORK.has(y.c))x[k]=0;}else if(t[k]===1){delete t[k];if(x[k]===0)delete x[k];}else t[k]=0;}
@@ -972,7 +991,7 @@ loadLocal();renderSync();
 try{showTab(localStorage.getItem('td-tab')==='pay'?'pay':'travel');}catch(e){showTab('travel');}
 renderDocs();if(moves.length)render();else{$('where').textContent='No trips on this phone yet. Import your Travel Dates file at the bottom of the page, or sync with your private repository.';}
 SYNC.badge();SYNC.run();
-const VER=31;$('ver').textContent='App version '+VER+'.';
+const VER=33;$('ver').textContent='App version '+VER+'.';
 // Looks for a new version when the app opens or comes back to the screen, and offers it with one tap.
 if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)$('upd').hidden=false;});
