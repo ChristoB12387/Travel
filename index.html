@@ -179,6 +179,7 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
         <div><label for="f-d">Date you travel</label><input type="date" id="f-d" required></div>
         <div><label for="f-to">Going to</label><input id="f-to" list="places" placeholder="e.g. ANGOLA" required></div>
       </div>
+      <div style="margin-top:10px"><label for="f-n">Duration of stay (days)</label><input id="f-n" type="number" inputmode="numeric" min="1" max="730" step="1" placeholder="e.g. 42" style="max-width:220px"><div class="note" id="f-nh" role="status" style="color:#c9d3c9;font-size:13px">Counted from the date you travel to your next travel day.</div></div>
       <div id="land-w" hidden><label for="f-land">Landed in Qatar/Angola on</label><input type="date" id="f-land" style="max-width:220px"><div class="note" style="color:#c9d3c9;font-size:13px">The landing day is not a pay day. Pay starts the day after.</div></div>
       <datalist id="places"></datalist>
       <div class="chips" id="chips"></div>
@@ -347,22 +348,30 @@ const norm=s=>s.trim().toUpperCase().replace(/^(SA|SOUTH AFRICA|ZA)$/,'RSA');
 
 let P=null, extra=[], PLU=0, TOMB={}, DOCS=[], SLIPS=[], PAY={x:{},s:{},open:{},u:0}, moves=[], M=null, selYear=ty(TODAY), editId=null;
 
+// Trips in date order, repeats of the same place joined. A stay with a duration that ends (in the future) before the
+// next logged trip is followed by a gap entry (to:''), so those days stay "not planned" instead of being filled in.
+function eff(){const out=[];
+  for(const m of[...moves].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.seq||0)-(b.seq||0))){let p=out[out.length-1];const d=ds(m.d),un=m.days>0?d+m.days:0;
+    if(p&&p.to&&p.until&&p.until<d&&p.until>TODAY){p={id:'',d:sd(p.until),to:'',until:0};out.push(p);}
+    if(p&&p.to===m.to){if(un)p.until=un;continue;}
+    out.push({...m,until:un});}
+  return out;}
 function build(){
-  const ms=[...moves].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.seq||0)-(b.seq||0));
   const st=[];let prev=null;
-  for(const m of ms){ if(prev&&m.to===prev.to)continue;
-    const s=ds(m.d)+(prev&&prev.to==='RSA'&&m.to!=='RSA'?1:0);
-    st.push({c:m.to,s,id:m.id,d:m.d,note:m.note||''}); prev=m; }
+  for(const m of eff()){
+    const s=ds(m.d)+(prev&&prev.to==='RSA'&&m.to!=='RSA'&&m.to?1:0);
+    st.push({c:m.to,s,id:m.id,d:m.d,note:m.note||'',until:m.until}); prev=m; }
   if(!st.length) return null;
   // H = last day the calendar can show (always includes the next tax year). E = last day with a known or planned place.
   // A last stay abroad with no flight home yet runs for at most one extension limit, so later days stay empty, not worked or paid.
-  const lx=st[st.length-1], last=Math.max(TODAY,lx.s), base=st[0].s, H=Math.max(tyE(ty(last)),tyE(ty(TODAY)+1));
-  const E=lx.c==='RSA'?tyE(ty(last)):Math.min(tyE(ty(last)),Math.max(TODAY,lx.s+(Math.round(parseFloat((PAY.s||{}).ext))||42)-1));
+  const lx=st[st.length-1], last=Math.max(TODAY,lx.s), base=st[0].s;
+  const E=lx.until?Math.max(last,lx.until-1):lx.c==='RSA'?tyE(ty(last)):Math.min(tyE(ty(last)),Math.max(TODAY,lx.s+(Math.round(parseFloat((PAY.s||{}).ext))||42)-1));
+  const H=Math.max(tyE(ty(E)),tyE(ty(TODAY)+1));
   for(let i=0;i<st.length;i++) st[i].e=i<st.length-1?st[i+1].s-1:E;
   const n=H-base+1, c=new Array(n), tr=new Uint8Array(n);
   st.forEach((x,i)=>{for(let d=Math.max(x.s,base);d<=x.e;d++){c[d-base]=x.c;
-    if(x.c==='RSA'&&((d===x.s&&i>0)||(d===x.e&&i<st.length-1)))tr[d-base]=1;}});
-  return {st,base,H,E,c,tr};
+    if(x.c==='RSA'&&((d===x.s&&i>0)||(d===x.e&&i<st.length-1&&st[i+1].c)))tr[d-base]=1;}});
+  return {st:st.filter(x=>x.c),base,H,E,c,tr};
 }
 const at=d=>(d<M.base||d>M.E)?null:{c:M.c[d-M.base],t:M.tr[d-M.base]};
 function count(a,b){let O=0,T=0,R=0;for(let d=Math.max(a,M.base);d<=Math.min(b,M.H);d++){const x=M.c[d-M.base];if(!x)continue;if(x!=='RSA')O++;else if(M.tr[d-M.base])T++;else R++;}return{O,T,R,SA:T+R};}
@@ -430,7 +439,7 @@ function renderCal(){
     h+='<span class="m">'+MON[mo]+'</span>';
     for(let d=1;d<=31;d++){if(d>dim){h+='<i class="x"></i>';continue;}
       const n=Math.round(Date.UTC(yr,mo,d)/DAY),x=at(n);
-      if(!x||!x.c){h+=n>M.E?'<i class="np" data-n="'+n+'" title="'+esc(nice(n))+' · not planned yet"></i>':'<i></i>';continue;}
+      if(!x||!x.c){h+=n>TODAY?'<i class="np" data-n="'+n+'" title="'+esc(nice(n))+' · not planned yet"></i>':'<i></i>';continue;}
       per[x.c]=(per[x.c]||0)+1;const pi=P?P.day(n):null,sym=pi&&(pi.paid||pi.work)?(x.c==='ANGOLA'?'$$':'$'):'';
       h+='<i data-n="'+n+'" class="'+(x.t?'t ':'')+(n>TODAY?'p ':'')+(n===TODAY?'td ':'')+(sym&&!pi.paid?'up':'')+'" style="background-color:'+col(x.c)+'" title="'+esc(nice(n)+' · '+x.c+(x.t?' (travel day)':'')+(sym?(pi.paid?' · paid':' · not paid'):''))+'">'+sym+'</i>';}}
   $('cal').innerHTML=h;
@@ -460,17 +469,24 @@ function renderChips(){
   if(v&&!shown.includes(v)&&top.includes(v))shown.push(v);
   $('chips').innerHTML=shown.map(c=>'<button type="button" class="chip'+(c===v?' on':'')+'" data-c="'+esc(c)+'">'+esc(c)+'</button>').join('')+'<button type="button" class="chip new" id="np-open">+ New destination</button>';
 }
-function hint(){
+const stayDays=()=>{const v=Math.round(parseFloat($('f-n').value));return v>=1&&v<=730?v:0;};
+const nextTrip=(dv,to)=>[...moves].filter(m=>m.id!==editId&&m.d>dv&&m.to!==to).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.seq||0)-(b.seq||0))[0]||null;
+function stayHint(){const dv=$('f-d').value,to=norm($('f-to').value||''),el=$('f-nh');if(!dv||!to){el.textContent='Counted from the date you travel to your next travel day.';return;}
+  const d=ds(dv),n=stayDays(),x=nextTrip(dv,to),k=x?ds(x.d)-d:0;
+  el.textContent=x&&(!n||d+n>ds(x.d))?'You already have a trip to '+x.to+' on '+nice(ds(x.d))+', so this stay is '+k+' days.'+(n?' To stay longer, change the date of that trip.':''):n?'Next travel day: '+nice(d+n)+'.':'Counted from the date you travel to your next travel day.';}
+function hint(){stayHint();
   const dv=$('f-d').value,to=norm($('f-to').value||'');if(!M||!dv||!to){$('f-hint').textContent='';return;}
-  const d=ds(dv),before=at(d-1)||at(d),from=before?before.c:(d>M.E?M.st[M.st.length-1].c:'?');
+  const d=ds(dv),before=at(d-1)||at(d),from=before&&before.c?before.c:(d>M.E&&!M.st[M.st.length-1].until?M.st[M.st.length-1].c:'?');
+  const nd=stayDays();
   let t;
-  if(from===to)t='You are already in '+to+' then. Check the date or place.';
+  if(from===to)t=editId?'':nd?'You are already in '+to+' then. This sets how long you stay from '+short(d)+'.':'You are already in '+to+' then. Check the date or place.';
+  else if(from==='?')t='';
   else if(from==='RSA')t=short(d)+' counts as an SA travel day. '+to+' starts '+short(d+1)+'.';
   else if(to==='RSA')t='Arriving home: '+short(d)+' counts as an SA travel day, not a full day out.';
   else t=from+' to '+to+': both are outside SA, so '+short(d)+' is a full day out.';
   $('f-hint').textContent=t;
 }
-function resetForm(){editId=null;$('f-title').textContent='Log a travel day';$('f-save').textContent='Save';$('f-cancel').hidden=true;$('f-del').hidden=true;$('f-del').dataset.arm='';$('f-del').textContent='Delete';$('f-to').value='';$('f-d').value=sd(TODAY);$('land-w').hidden=true;hint();renderChips&&M&&renderChips();}
+function resetForm(){editId=null;$('f-title').textContent='Log a travel day';$('f-save').textContent='Save';$('f-cancel').hidden=true;$('f-del').hidden=true;$('f-del').dataset.arm='';$('f-del').textContent='Delete';$('f-to').value='';$('f-n').value='';$('f-d').value=sd(TODAY);$('land-w').hidden=true;hint();renderChips&&M&&renderChips();}
 
 $('f-d').value=sd(TODAY);
 const WORK=new Set(['QATAR','ANGOLA']);
@@ -483,20 +499,20 @@ $('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)
 $('f-cancel').addEventListener('click',()=>{resetForm();$('f-msg').textContent='';});
 $('f').addEventListener('submit',e=>{e.preventDefault();
   const d=$('f-d').value,to=norm($('f-to').value);if(!d||!to)return;
-  const u=Date.now(),land=WORK.has(to)&&$('f-land').value&&$('f-land').value!==landDefault(d,to)?$('f-land').value:'';
-  if(editId){moves=moves.map(m=>m.id===editId?{...m,d,to,land,u}:m);$('f-msg').textContent='Updated.';}
-  else{moves=[...moves,{id:'t'+u.toString(36)+Math.random().toString(36).slice(2,6),d,to,land,seq:u,note:'',u}];$('f-msg').textContent='Saved: '+to+' on '+nice(ds(d))+'.';}
-  persist();resetForm();render();});
+  const u=Date.now(),days=stayDays(),x=nextTrip(d,to),nx=days&&!(x&&ds(x.d)<=ds(d)+days)?ds(d)+days:0,isNew=!editId,land=WORK.has(to)&&$('f-land').value&&$('f-land').value!==landDefault(d,to)?$('f-land').value:'';
+  if(editId){moves=moves.map(m=>m.id===editId?{...m,d,to,land,days,u}:m);$('f-msg').textContent='Updated.';}
+  else{moves=[...moves,{id:'t'+u.toString(36)+Math.random().toString(36).slice(2,6),d,to,land,days,seq:u,note:'',u}];$('f-msg').textContent='Saved: '+to+' on '+nice(ds(d))+(days?', '+days+' days':'')+'.'+(nx?' The date is now set to your next travel day, '+nice(nx)+'.':'');}
+  persist();resetForm();render();if(isNew&&nx){$('f-d').value=sd(nx);hint();}});
 $('f-del').addEventListener('click',()=>{const b=$('f-del');
   if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Tap again to delete';return;}
   TOMB[editId]=Date.now();moves=moves.filter(m=>m.id!==editId);persist();$('f-msg').textContent='Deleted.';resetForm();render();});
 $('trips').addEventListener('click',e=>{const b=e.target.closest('.trip');if(!b)return;const m=moves.find(x=>x.id===b.dataset.id);if(!m)return;
-  editId=m.id;$('f-d').value=m.d;$('f-to').value=m.to;landShow();$('f-title').textContent='Edit trip';$('f-save').textContent='Update';$('f-cancel').hidden=false;$('f-del').hidden=false;$('f-msg').textContent='';hint();renderChips();
+  editId=m.id;$('f-d').value=m.d;$('f-to').value=m.to;$('f-n').value=m.days||'';landShow();$('f-title').textContent='Edit trip';$('f-save').textContent='Update';$('f-cancel').hidden=false;$('f-del').hidden=false;$('f-msg').textContent='';hint();renderChips();
   $('f').scrollIntoView({behavior:'smooth',block:'start'});});
 $('tf').addEventListener('change',()=>{if(M)renderTrips();});
 $('yrs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;selYear=+b.dataset.y;renderCal();});
 let dayN=null;
-function dayInfo(){const n=dayN;if(n===null)return;const x=at(n);if(!x){$('dayinfo').innerHTML=esc(nice(n))+': not planned yet. <button type="button" class="btn ghost sm" data-plan="'+sd(n)+'">Log a trip on this day</button>';return;}const pi=P.day(n),k=sd(n),ov=PAY.x&&k in PAY.x;
+function dayInfo(){const n=dayN;if(n===null)return;const x=at(n);if(!x||!x.c){$('dayinfo').innerHTML=esc(nice(n))+': not planned yet. <button type="button" class="btn ghost sm" data-plan="'+sd(n)+'">Log a trip on this day</button>';return;}const pi=P.day(n),k=sd(n),ov=PAY.x&&k in PAY.x;
   $('dayinfo').innerHTML=esc(nice(n)+': '+x.c+(x.c==='RSA'?(x.t?' · travel day (counts as a day in SA)':' · tax day in SA'):' · full day out')+(n>TODAY?' · planned':''))+
    '<br><b>'+(pi.paid?'Pay day'+(x.c==='ANGOLA'?' + outstation':''):'Not a pay day')+'</b>'+(ov?' (set by you)':(pi.why?' ('+esc(pi.why)+')':''))+
    '<div class="dayact"><button class="btn sm" type="button" data-pay="'+(pi.paid?0:1)+'">'+(pi.paid?'Mark as not paid':'Mark as paid')+'</button>'+(ov?'<button class="btn ghost sm" type="button" data-pay="r">Back to automatic</button>':'')+'</div>';}
@@ -559,7 +575,7 @@ $('years').addEventListener('click',e=>{const b=e.target.closest('button[data-yr
 // ---------- pay ----------
 const PS=()=>{const x=PAY.s||{},n=(v,d)=>{const f=parseFloat(v);return isFinite(f)?f:d;};return{rate:n(x.rate,0),per:n(x.per,0),out:n(x.out,0),ext:Math.round(n(x.ext,42)),start:Math.round(n(x.start,1)),};};
 function payCalc(){if(!M)return null;const S=PS(),n=M.H-M.base+1,auto=new Int8Array(n).fill(-1),why=[];
-  const ms=[];for(const m of[...moves].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.seq||0)-(b.seq||0)))if(!ms.length||ms[ms.length-1].to!==m.to)ms.push(m);
+  const ms=eff();
   for(let i=0;i<ms.length;i++){if(!WORK.has(ms[i].to)||(i>0&&WORK.has(ms[i-1].to)))continue;
     const pv=ms[i-1],d=ds(ms[i].d);const A=ms[i].land?ds(ms[i].land):((pv&&pv.to==='RSA'&&ms[i].to==='QATAR'&&pv.d!==ms[i].d)?d+1:d);
     let j=i+1;while(j<ms.length&&WORK.has(ms[j].to))j++;const X=j<ms.length?ds(ms[j].d):M.E+1;
@@ -864,7 +880,7 @@ let offArm=0;$('sy-off').addEventListener('click',()=>{if(Date.now()-offArm>4000
   try{localStorage.removeItem('td-sync');}catch(e){}renderSync();SYNC.badge();$('sy-msg').textContent='Disconnected.';});
 $('imp').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
   try{const j=JSON.parse(await f.text());if(!Array.isArray(j.moves))throw 0;
-    const clean=j.moves.filter(o=>o&&typeof o.d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(o.d)&&typeof o.to==='string'&&o.id).map(o=>({id:String(o.id),d:o.d,to:norm(o.to),seq:+o.seq||0,note:String(o.note||''),u:+o.u||Date.now()}));
+    const clean=j.moves.filter(o=>o&&typeof o.d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(o.d)&&typeof o.to==='string'&&o.id).map(o=>({id:String(o.id),d:o.d,to:norm(o.to),seq:+o.seq||0,note:String(o.note||''),u:+o.u||Date.now(),...(o.land?{land:String(o.land)}:{}),...(+o.days>0?{days:Math.round(+o.days)}:{})}));
     const before=moves.length,M=mergeState(st_(),{moves:clean,docs:Array.isArray(j.docs)?j.docs.filter(o=>o&&typeof o.id==='string'&&/^k[\w-]+$/.test(o.id)):[],slips:Array.isArray(j.slips)?j.slips.filter(o=>o&&typeof o.id==='string'&&/^p[\w-]+$/.test(o.id)):[],pay:(j.pay&&typeof j.pay==='object')?j.pay:undefined,tomb:j.tomb||{},places:j.places||[],placesU:+j.placesU||0});
     applyState(M);persist();$('imp-msg').textContent='Imported. '+moves.length+' trips now ('+(moves.length-before)+' new).';
   }catch(err){$('imp-msg').textContent='That file is not a Travel Dates file.';}
